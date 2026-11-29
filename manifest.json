@@ -1,0 +1,9 @@
+{
+  "name": "POS Mi Almacén",
+  "short_name": "Mi Almacén",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f1f5f9",
+  "theme_color": "#1e293b",
+  "icons": []
+}

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Mi Almacén - Productos</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#1e293b">
+  <!-- Librería liviana para leer códigos de barras con la cámara -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+</head>
+<body>
+
+  <!-- Barra superior con estado de conexión -->
+  <header class="topbar">
+    <div>
+      <h1>Gestión de Productos</h1>
+      <span id="contador-productos" class="subtexto">0 productos cargados</span>
+    </div>
+    <div class="estado-red">
+      <span id="badge-red" class="badge online">● Online</span>
+      <span id="badge-pendientes" class="badge pendiente oculto">0 sin subir</span>
+    </div>
+  </header>
+
+  <main class="contenedor">
+
+    <!-- Buscador rápido y botón de nuevo producto -->
+    <section class="acciones-superiores">
+      <div class="buscador-box">
+        <input type="text" id="input-buscar" placeholder="Buscar por nombre o código...">
+        <button type="button" id="btn-escanear-buscar" class="btn-icono" title="Escanear para buscar">📷</button>
+      </div>
+      <button type="button" id="btn-nuevo-producto" class="btn-primario">+ Nuevo Producto</button>
+    </section>
+
+    <!-- Filtros rápidos de alerta -->
+    <section class="filtros">
+      <button class="filtro-btn activo" data-filtro="todos">Todos</button>
+      <button class="filtro-btn" data-filtro="bajo-stock">Stock Bajo</button>
+      <button class="filtro-btn" data-filtro="por-vencer">Próximos a Vencer</button>
+    </section>
+
+    <!-- Contenedor de la cámara (se muestra solo al escanear) -->
+    <div id="modal-camara" class="modal oculto">
+      <div class="modal-contenido">
+        <div class="modal-header">
+          <h3 id="titulo-camara">Apunta al código de barras</h3>
+          <button type="button" id="btn-cerrar-camara" class="btn-cerrar">✕</button>
+        </div>
+        <div id="lector-qr"></div>
+        <p class="ayuda-camara">Mantén el código centrado y con buena luz.</p>
+      </div>
+    </div>
+
+    <!-- Modal / Formulario de Alta y Edición de Producto -->
+    <div id="modal-producto" class="modal oculto">
+      <div class="modal-contenido form-modal">
+        <div class="modal-header">
+          <h2 id="titulo-form">Nuevo Producto</h2>
+          <button type="button" id="btn-cerrar-form" class="btn-cerrar">✕</button>
+        </div>
+
+        <form id="form-producto">
+          <input type="hidden" id="producto-id">
+
+          <!-- Código de barras -->
+          <div class="campo">
+            <label for="codigo">Código de barras *</label>
+            <div class="input-con-boton">
+              <input type="text" id="codigo" required placeholder="Ej: 7730123456789">
+              <button type="button" id="btn-escanear-form" class="btn-secundario">📷 Escanear</button>
+            </div>
+          </div>
+
+          <!-- Foto de referencia del producto -->
+          <div class="campo">
+            <label for="foto-producto">Foto de referencia (Opcional)</label>
+            <input type="file" id="foto-producto" accept="image/*" capture="environment">
+            <div id="preview-foto-box" class="preview-foto oculto">
+              <img id="preview-foto-img" alt="Vista previa del producto">
+              <button type="button" id="btn-quitar-foto" class="btn-quitar-foto">Quitar foto</button>
+            </div>
+          </div>
+          
+          <!-- Nombre y Categoría -->
+          <div class="fila-doble">
+            <div class="campo">
+              <label for="nombre">Nombre del producto *</label>
+              <input type="text" id="nombre" required placeholder="Ej: Yerba Canarias 1kg">
+            </div>
+            <div class="campo">
+              <label for="categoria">Categoría</label>
+              <select id="categoria">
+                <option value="Almacén">Almacén</option>
+                <option value="Bebidas">Bebidas</option>
+                <option value="Lácteos y Frescos">Lácteos y Frescos</option>
+                <option value="Panadería">Panadería</option>
+                <option value="Fiambrería">Fiambrería</option>
+                <option value="Limpieza">Limpieza</option>
+                <option value="Perfumería">Perfumería</option>
+                <option value="Golosinas">Golosinas</option>
+                <option value="Otros">Otros</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Bloque de Precios y Ganancia -->
+          <div class="tarjeta-interna">
+            <h4>Precios y Ganancia (por unidad)</h4>
+            <div class="fila-triple">
+              <div class="campo">
+                <label for="costo">Precio Costo ($)</label>
+                <input type="number" id="costo" step="0.01" min="0" placeholder="0.00">
+              </div>
+              <div class="campo">
+                <label for="margen">% Ganancia</label>
+                <input type="number" id="margen" step="0.1" value="30" placeholder="30">
+              </div>
+              <div class="campo">
+                <label for="precio_venta">Precio Venta ($) *</label>
+                <input type="number" id="precio_venta" step="0.01" min="0" required placeholder="0.00">
+              </div>
+            </div>
+            <p id="resumen-ganancia" class="dato-calculado">Ganancia neta: $0.00 (0%)</p>
+          </div>
+
+          <!-- Bloque de Venta por Mayor / Paquete Cerrado -->
+          <div class="tarjeta-interna">
+            <h4>Paquete Cerrado / Por Mayor (Opcional)</h4>
+            <div class="fila-doble">
+              <div class="campo">
+                <label for="unidades_paquete">Unidades por paquete/bulto</label>
+                <input type="number" id="unidades_paquete" min="1" placeholder="Ej: 12">
+              </div>
+              <div class="campo">
+                <label for="precio_paquete">Precio paquete cerrado ($)</label>
+                <input type="number" id="precio_paquete" step="0.01" min="0" placeholder="Ej: 680">
+              </div>
+            </div>
+            <p id="resumen-paquete" class="dato-calculado"></p>
+          </div>
+
+          <!-- Bloque de Stock y Vencimiento -->
+          <div class="tarjeta-interna">
+            <h4>Stock y Vencimiento</h4>
+            <div class="fila-triple">
+              <div class="campo">
+                <label for="stock">Stock actual (unid.)</label>
+                <input type="number" id="stock" step="0.01" value="0">
+              </div>
+              <div class="campo">
+                <label for="stock_minimo">Stock mínimo alerta</label>
+                <input type="number" id="stock_minimo" step="1" value="5">
+              </div>
+              <div class="campo">
+                <label for="vencimiento">Vencimiento</label>
+                <input type="date" id="vencimiento">
+              </div>
+            </div>
+          </div>
+
+          <!-- Campo opcional extra para futuro -->
+          <div class="campo">
+            <label for="proveedor">Proveedor / Notas (Opcional)</label>
+            <input type="text" id="proveedor" placeholder="Ej: Distribuidora Norte">
+          </div>
+
+          <div class="botones-form">
+            <button type="button" id="btn-eliminar" class="btn-peligro oculto">Eliminar</button>
+            <button type="submit" class="btn-primario btn-grande">Guardar Producto</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Lista de Productos -->
+    <section id="lista-productos" class="grid-productos">
+      <!-- Se llena automáticamente con JavaScript -->
+    </section>
+
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
