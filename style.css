@@ -204,6 +204,10 @@ body {
   z-index: 50;
 }
 
+#modal-camara {
+  z-index: 100;
+}
+
 .oculto { display: none !important; }
 
 .modal-contenido {
