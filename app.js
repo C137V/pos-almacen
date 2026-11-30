@@ -687,4 +687,26 @@ async function recargarDatos() {
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
+
+  // Revisar cambios cada 5 segundos si hay internet y no está editando un formulario
+  setInterval(async () => {
+    const editandoProducto = !modalProducto.classList.contains("oculto");
+    const usandoCamara = !modalCamara.classList.contains("oculto");
+    if (navigator.onLine && !editandoProducto && !usandoCamara) {
+      await sincronizarTodo();
+    }
+  }, 5000);
+
+  // Actualizar al volver a mirar la pestaña o ventana
+  document.addEventListener("visibilitychange", async () => {
+    if (!document.hidden && navigator.onLine) {
+      await sincronizarTodo();
+    }
+  });
+
+  window.addEventListener("focus", async () => {
+    if (navigator.onLine) {
+      await sincronizarTodo();
+    }
+  });
 })();
