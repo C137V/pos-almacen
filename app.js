@@ -1,4 +1,11 @@
 // ==========================================
+// CONFIGURACIÓN SUPABASE
+// ==========================================
+const SUPABASE_URL = "https://nakkgpxdalqtcegauesv.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_FEPHmCnIzLaijhSZgCWpBQ_tgtZC0IY";
+const BUCKET_FOTOS = "fotos-productos";
+
+// ==========================================
 // 1. BASE DE DATOS OFFLINE (IndexedDB)
 // ==========================================
 const DB_NAME = "POS_Almacen_DB";
@@ -9,6 +16,7 @@ let filtroActual = "todos";
 let html5QrCode = null;
 let modoEscaneo = "formulario"; // "formulario" o "buscar"
 let fotoActualBase64 = null;
+let sincronizando = false;
 
 function iniciarDB() {
   return new Promise((resolve, reject) => {
@@ -67,24 +75,216 @@ function guardarProductoDB(producto, accion = "UPSERT") {
   });
 }
 
-function contarPendientesSync() {
+function obtenerPendientesSync() {
   return new Promise((resolve) => {
     const tx = db.transaction("cola_sincronizacion", "readonly");
-    const req = tx.objectStore("cola_sincronizacion").count();
-    req.onsuccess = () => resolve(req.result || 0);
+    const req = tx.objectStore("cola_sincronizacion").getAll();
+    req.onsuccess = () => resolve(req.result || []);
+  });
+}
+
+function eliminarPendienteSync(opId) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("cola_sincronizacion", "readwrite");
+    tx.objectStore("cola_sincronizacion").delete(opId);
+    tx.oncomplete = () => resolve();
+    tx.onerror = (e) => reject(e.target.error);
+  });
+}
+
+function guardarProductosRemotosEnLocal(productosRemotos) {
+  return new Promise(async (resolve, reject) => {
+    const pendientes = await obtenerPendientesSync();
+    const idsPendientes = new Set(pendientes.map((p) => p.datos?.id).filter(Boolean));
+
+    const tx = db.transaction("productos", "readwrite");
+    const store = tx.objectStore("productos");
+
+    for (const rem of productosRemotos) {
+      // No pisar cambios locales que aún están en cola sin subir
+      if (idsPendientes.has(rem.id)) continue;
+
+      const prodLocal = {
+        id: rem.id,
+        codigo: rem.codigo,
+        nombre: rem.nombre,
+        categoria: rem.categoria || "Almacén",
+        costo: Number(rem.costo) || 0,
+        margen: Number(rem.margen) || 0,
+        precio_venta: Number(rem.precio_venta) || 0,
+        unidades_paquete: rem.unidades_paquete || null,
+        precio_paquete: rem.precio_paquete || null,
+        stock: Number(rem.stock) || 0,
+        stock_minimo: Number(rem.stock_minimo) || 0,
+        vencimiento: rem.vencimiento || null,
+        proveedor: rem.proveedor || "",
+        foto_url: rem.foto_url || null,
+        foto: rem.foto_url || null,
+        actualizado_en: rem.actualizado_en || new Date().toISOString()
+      };
+      store.put(prodLocal);
+    }
+
+    tx.oncomplete = () => resolve();
+    tx.onerror = (e) => reject(e.target.error);
   });
 }
 
 // ==========================================
-// 2. FOTO DE REFERENCIA (CÁMARA / GALERÍA)
+// 2. SINCRONIZACIÓN CON SUPABASE + STORAGE
+// ==========================================
+function headersSupabase(extra = {}) {
+  return {
+    apikey: SUPABASE_ANON_KEY,
+    Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+    ...extra
+  };
+}
+
+async function base64ABlob(dataUrl) {
+  const res = await fetch(dataUrl);
+  return await res.blob();
+}
+
+async function subirFotoStorage(productoId, dataUrl) {
+  if (!dataUrl || !dataUrl.startsWith("data:image/")) {
+    return dataUrl || null;
+  }
+
+  const blob = await base64ABlob(dataUrl);
+  const rutaArchivo = `${productoId}.jpg`;
+  const urlSubida = `${SUPABASE_URL}/storage/v1/object/${BUCKET_FOTOS}/${rutaArchivo}`;
+
+  const resp = await fetch(urlSubida, {
+    method: "POST",
+    headers: headersSupabase({
+      "Content-Type": blob.type || "image/jpeg",
+      "x-upsert": "true"
+    }),
+    body: blob
+  });
+
+  if (!resp.ok) {
+    const errText = await resp.text();
+    throw new Error(`Error subiendo foto: ${errText}`);
+  }
+
+  return `${SUPABASE_URL}/storage/v1/object/public/${BUCKET_FOTOS}/${rutaArchivo}?t=${Date.now()}`;
+}
+
+async function upsertProductoSupabase(producto) {
+  let fotoUrlFinal = producto.foto_url || null;
+
+  if (producto.foto && producto.foto.startsWith("data:image/")) {
+    fotoUrlFinal = await subirFotoStorage(producto.id, producto.foto);
+  } else if (!producto.foto) {
+    fotoUrlFinal = null;
+  }
+
+  const fila = {
+    id: producto.id,
+    codigo: producto.codigo,
+    nombre: producto.nombre,
+    categoria: producto.categoria || "Almacén",
+    costo: producto.costo ?? 0,
+    margen: producto.margen ?? 30,
+    precio_venta: producto.precio_venta ?? 0,
+    unidades_paquete: producto.unidades_paquete ?? null,
+    precio_paquete: producto.precio_paquete ?? null,
+    stock: producto.stock ?? 0,
+    stock_minimo: producto.stock_minimo ?? 5,
+    vencimiento: producto.vencimiento || null,
+    proveedor: producto.proveedor || "",
+    foto_url: fotoUrlFinal,
+    actualizado_en: producto.actualizado_en || new Date().toISOString()
+  };
+
+  const resp = await fetch(`${SUPABASE_URL}/rest/v1/productos?on_conflict=id`, {
+    method: "POST",
+    headers: headersSupabase({
+      "Content-Type": "application/json",
+      Prefer: "resolution=merge-duplicates,return=representation"
+    }),
+    body: JSON.stringify(fila)
+  });
+
+  if (!resp.ok) {
+    const errText = await resp.text();
+    throw new Error(`Error guardando producto en Supabase: ${errText}`);
+  }
+
+  // Actualiza foto_url en local para no re-subir la misma foto cada vez
+  const prodActualizado = { ...producto, foto_url: fotoUrlFinal, foto: fotoUrlFinal || producto.foto };
+  const tx = db.transaction("productos", "readwrite");
+  tx.objectStore("productos").put(prodActualizado);
+}
+
+async function eliminarProductoSupabase(idProducto) {
+  const resp = await fetch(`${SUPABASE_URL}/rest/v1/productos?id=eq.${encodeURIComponent(idProducto)}`, {
+    method: "DELETE",
+    headers: headersSupabase()
+  });
+
+  if (!resp.ok) {
+    const errText = await resp.text();
+    throw new Error(`Error eliminando en Supabase: ${errText}`);
+  }
+}
+
+async function descargarProductosSupabase() {
+  const resp = await fetch(`${SUPABASE_URL}/rest/v1/productos?select=*`, {
+    headers: headersSupabase()
+  });
+  if (!resp.ok) {
+    const errText = await resp.text();
+    throw new Error(`Error descargando productos: ${errText}`);
+  }
+  return await resp.json();
+}
+
+async function sincronizarTodo() {
+  if (sincronizando || !navigator.onLine) return;
+  if (!SUPABASE_URL || SUPABASE_ANON_KEY.includes("PEGA_AQUI")) return;
+
+  sincronizando = true;
+  try {
+    // 1. Subir operaciones pendientes en orden
+    const pendientes = await obtenerPendientesSync();
+    for (const op of pendientes) {
+      if (op.tabla === "productos") {
+        if (op.accion === "DELETE") {
+          await eliminarProductoSupabase(op.datos.id);
+        } else {
+          await upsertProductoSupabase(op.datos);
+        }
+      }
+      await eliminarPendienteSync(op.op_id);
+    }
+
+    // 2. Descargar catálogo actualizado desde Supabase
+    const remotos = await descargarProductosSupabase();
+    await guardarProductosRemotosEnLocal(remotos);
+
+    productosCache = await obtenerTodosProductos();
+    renderizarLista();
+  } catch (err) {
+    console.warn("Sincronización pendiente o con error:", err.message);
+  } finally {
+    sincronizando = false;
+    await actualizarEstadoRed();
+  }
+}
+
+// ==========================================
+// 3. FOTO DE REFERENCIA (CÁMARA / GALERÍA)
 // ==========================================
 const inputFoto = document.getElementById("foto-producto");
 const previewFotoBox = document.getElementById("preview-foto-box");
 const previewFotoImg = document.getElementById("preview-foto-img");
 const btnQuitarFoto = document.getElementById("btn-quitar-foto");
 
-function setearPreviewFoto(base64) {
-  fotoActualBase64 = base64 || null;
+function setearPreviewFoto(src) {
+  fotoActualBase64 = src || null;
   if (fotoActualBase64) {
     previewFotoImg.src = fotoActualBase64;
     previewFotoBox.classList.remove("oculto");
@@ -131,7 +331,7 @@ inputFoto.addEventListener("change", async (e) => {
 btnQuitarFoto.addEventListener("click", () => setearPreviewFoto(null));
 
 // ==========================================
-// 3. CÁLCULOS AUTOMÁTICOS DE PRECIOS Y GANANCIA
+// 4. CÁLCULOS AUTOMÁTICOS DE PRECIOS Y GANANCIA
 // ==========================================
 const inputCosto = document.getElementById("costo");
 const inputMargen = document.getElementById("margen");
@@ -199,7 +399,7 @@ inputUnidadesPaquete.addEventListener("input", actualizarTextoPaquete);
 inputPrecioPaquete.addEventListener("input", actualizarTextoPaquete);
 
 // ==========================================
-// 4. ESCÁNER DE CÓDIGO DE BARRAS CON CÁMARA
+// 5. ESCÁNER DE CÓDIGO DE BARRAS CON CÁMARA
 // ==========================================
 const modalCamara = document.getElementById("modal-camara");
 
@@ -254,7 +454,7 @@ document.getElementById("btn-escanear-form").addEventListener("click", () => abr
 document.getElementById("btn-cerrar-camara").addEventListener("click", cerrarCamara);
 
 // ==========================================
-// 5. INTERFAZ, FORMULARIO Y LISTA DE PRODUCTOS
+// 6. INTERFAZ, FORMULARIO Y LISTA DE PRODUCTOS
 // ==========================================
 const modalProducto = document.getElementById("modal-producto");
 const formProducto = document.getElementById("form-producto");
@@ -278,7 +478,7 @@ function abrirFormularioEditar(prod) {
   document.getElementById("producto-id").value = prod.id;
   document.getElementById("titulo-form").textContent = "Editar Producto";
   document.getElementById("codigo").value = prod.codigo;
-  setearPreviewFoto(prod.foto || null);
+  setearPreviewFoto(prod.foto_url || prod.foto || null);
   document.getElementById("nombre").value = prod.nombre;
   document.getElementById("categoria").value = prod.categoria || "Almacén";
   document.getElementById("costo").value = prod.costo || "";
@@ -304,6 +504,7 @@ formProducto.addEventListener("submit", async (e) => {
   e.preventDefault();
 
   const idExistente = document.getElementById("producto-id").value;
+  const anterior = productosCache.find((p) => p.id === idExistente);
   const codigo = document.getElementById("codigo").value.trim();
 
   const duplicado = productosCache.find((p) => p.codigo === codigo && p.id !== idExistente);
@@ -316,6 +517,7 @@ formProducto.addEventListener("submit", async (e) => {
     id: idExistente || "prod_" + Date.now(),
     codigo,
     foto: fotoActualBase64,
+    foto_url: fotoActualBase64?.startsWith("http") ? fotoActualBase64 : (fotoActualBase64 ? (anterior?.foto_url || null) : null),
     nombre: document.getElementById("nombre").value.trim(),
     categoria: document.getElementById("categoria").value,
     costo: parseFloat(document.getElementById("costo").value) || 0,
@@ -333,6 +535,7 @@ formProducto.addEventListener("submit", async (e) => {
   await guardarProductoDB(producto, "UPSERT");
   modalProducto.classList.add("oculto");
   await recargarDatos();
+  sincronizarTodo();
 });
 
 document.getElementById("btn-eliminar").addEventListener("click", async () => {
@@ -342,6 +545,7 @@ document.getElementById("btn-eliminar").addEventListener("click", async () => {
     await guardarProductoDB(prod, "DELETE");
     modalProducto.classList.add("oculto");
     await recargarDatos();
+    sincronizarTodo();
   }
 });
 
@@ -400,8 +604,9 @@ function renderizarLista() {
       tagMayor = `<span class="tag mayor">Pack x${p.unidades_paquete}: $${p.precio_paquete}</span>`;
     }
 
-    const miniatura = p.foto
-      ? `<img src="${p.foto}" alt="${p.nombre}" class="card-thumb">`
+    const imagenSrc = p.foto_url || p.foto;
+    const miniatura = imagenSrc
+      ? `<img src="${imagenSrc}" alt="${p.nombre}" class="card-thumb">`
       : "";
 
     card.innerHTML = `
@@ -437,15 +642,15 @@ document.querySelectorAll(".filtro-btn").forEach((btn) => {
 });
 
 // ==========================================
-// 6. CONTROL DE CONEXIÓN (ONLINE / OFFLINE)
+// 7. CONTROL DE CONEXIÓN Y SINCRONIZACIÓN
 // ==========================================
 async function actualizarEstadoRed() {
   const badgeRed = document.getElementById("badge-red");
   const badgePend = document.getElementById("badge-pendientes");
-  const pendientes = await contarPendientesSync();
+  const pendientes = (await obtenerPendientesSync()).length;
 
   if (navigator.onLine) {
-    badgeRed.textContent = "● Online";
+    badgeRed.textContent = sincronizando ? "↻ Subiendo..." : "● Online";
     badgeRed.className = "badge online";
   } else {
     badgeRed.textContent = "● Sin internet (Offline)";
@@ -460,7 +665,11 @@ async function actualizarEstadoRed() {
   }
 }
 
-window.addEventListener("online", actualizarEstadoRed);
+window.addEventListener("online", () => {
+  actualizarEstadoRed();
+  sincronizarTodo();
+});
+
 window.addEventListener("offline", actualizarEstadoRed);
 
 async function recargarDatos() {
@@ -472,6 +681,9 @@ async function recargarDatos() {
 (async function init() {
   await iniciarDB();
   await recargarDatos();
+  if (navigator.onLine) {
+    await sincronizarTodo();
+  }
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
