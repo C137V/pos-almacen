@@ -516,13 +516,16 @@ function abrirCamara(modo) {
   modoEscaneo = modo;
   modalCamara.classList.remove("oculto");
 
+  let yaLeyo = false; // evita que el mismo código se procese dos veces
   html5QrCode = new Html5Qrcode("lector-qr");
   html5QrCode.start(
     { facingMode: "environment" },
     { fps: 10, qrbox: { width: 250, height: 140 } },
     (codigoLeido) => {
+      if (yaLeyo) return;
+      yaLeyo = true;
       cerrarCamara();
-      procesarCodigoEscaneado(codigoLeido);
+      procesarCodigoEscaneado(codigoLeido.trim());
     },
     () => {}
   ).catch((err) => {
@@ -542,11 +545,7 @@ function procesarCodigoEscaneado(codigo) {
   const existente = productosCache.find((p) => p.codigo === codigo);
 
   if (modoEscaneo === "buscar") {
-    document.getElementById("input-buscar").value = codigo;
-    renderizarLista();
-    if (!existente && confirm(`El código ${codigo} no está registrado. ¿Quieres cargarlo ahora?`)) {
-      abrirFormularioNuevo(codigo);
-    }
+    consultarCodigo(codigo);
   } else {
     if (existente) {
       alert(`Este código ya pertenece a "${existente.nombre}". Se abrirá para editarlo.`);
@@ -675,11 +674,10 @@ function diasHastaVencimiento(fechaStr) {
   return Math.ceil((vence - hoy) / (1000 * 60 * 60 * 24));
 }
 
-function renderizarLista() {
-  const contenedor = document.getElementById("lista-productos");
+function obtenerFiltrados() {
   const texto = document.getElementById("input-buscar").value.toLowerCase().trim();
 
-  const filtrados = productosCache.filter((p) => {
+  return productosCache.filter((p) => {
     const coincideTexto =
       p.nombre.toLowerCase().includes(texto) ||
       p.codigo.toLowerCase().includes(texto) ||
@@ -693,6 +691,11 @@ function renderizarLista() {
     }
     return true;
   });
+}
+
+function renderizarLista() {
+  const contenedor = document.getElementById("lista-productos");
+  const filtrados = obtenerFiltrados();
 
   document.getElementById("contador-productos").textContent = `${productosCache.length} productos cargados`;
 
@@ -705,7 +708,7 @@ function renderizarLista() {
   filtrados.forEach((p) => {
     const card = document.createElement("div");
     card.className = "card-producto";
-    card.onclick = () => abrirFormularioEditar(p);
+    card.onclick = () => abrirFicha(p);
 
     const bajoStock = p.stock <= p.stock_minimo;
     const diasVence = diasHastaVencimiento(p.vencimiento);
@@ -713,7 +716,7 @@ function renderizarLista() {
 
     let tagVence = "";
     if (p.vencimiento) {
-      const textoVence = diasVence < 0 ? `Vencido (${p.vencimiento})` : `Vence: ${p.vencimiento}`;
+      const textoVence = diasVence < 0 ? `Vencido (${fechaUY(p.vencimiento)})` : `Vence: ${fechaUY(p.vencimiento)}`;
       tagVence = `<span class="tag ${alertaVence ? "alerta-vence" : ""}">${esc(textoVence)}</span>`;
     }
 
@@ -757,6 +760,198 @@ document.querySelectorAll(".filtro-btn").forEach((btn) => {
     filtroActual = btn.dataset.filtro;
     renderizarLista();
   });
+});
+
+// ==========================================
+// 6b. FICHA DEL PRODUCTO (solo lectura) Y CONSULTA DE PRECIO
+// ==========================================
+const modalFicha = document.getElementById("modal-ficha");
+const inputBuscar = document.getElementById("input-buscar");
+let fichaProductoId = null;
+
+function pesos(n) {
+  return "$" + Number(n || 0).toFixed(2);
+}
+
+// "2026-12-05" -> "05/12/2026"
+function fechaUY(fechaStr) {
+  if (!fechaStr) return "";
+  const [a, m, d] = fechaStr.split("-");
+  return `${d}/${m}/${a}`;
+}
+
+function textoVencimiento(fechaStr) {
+  const dias = diasHastaVencimiento(fechaStr);
+  if (dias === null) return "Sin fecha";
+  if (dias < 0) return `Vencido hace ${-dias} día${dias === -1 ? "" : "s"}`;
+  if (dias === 0) return "Vence HOY";
+  if (dias === 1) return "Vence mañana";
+  return `En ${dias} días (${fechaUY(fechaStr)})`;
+}
+
+function abrirFicha(prod) {
+  fichaProductoId = prod.id;
+
+  // Foto grande
+  const fotoBox = document.getElementById("ficha-foto-box");
+  const img = document.getElementById("ficha-foto");
+  const src = prod.foto_url || prod.foto;
+  if (src) {
+    img.src = src;
+    img.alt = prod.nombre;
+    fotoBox.classList.remove("sin-foto");
+  } else {
+    img.removeAttribute("src");
+    fotoBox.classList.add("sin-foto");
+  }
+
+  document.getElementById("ficha-categoria").textContent = prod.categoria || "Sin categoría";
+  document.getElementById("ficha-nombre").textContent = prod.nombre;
+  document.getElementById("ficha-codigo").textContent = `#${prod.codigo}`;
+  document.getElementById("ficha-precio").textContent = pesos(prod.precio_venta);
+
+  // Precio por paquete cerrado
+  const paquete = document.getElementById("ficha-paquete");
+  if (prod.unidades_paquete && prod.precio_paquete) {
+    const unit = prod.precio_paquete / prod.unidades_paquete;
+    paquete.textContent = `📦 Pack x${prod.unidades_paquete}: ${pesos(prod.precio_paquete)} (${pesos(unit)} c/u)`;
+  } else {
+    paquete.textContent = "";
+  }
+
+  // Stock, vencimiento y proveedor
+  const bajoStock = prod.stock <= prod.stock_minimo;
+  const dias = diasHastaVencimiento(prod.vencimiento);
+  const alertaVence = dias !== null && dias <= 15;
+
+  let datos = `
+    <div class="ficha-dato ${bajoStock ? "alerta-stock" : ""}">
+      <span>Stock</span>
+      <strong>${esc(prod.stock)} un.${bajoStock ? " ⚠️" : ""}</strong>
+    </div>
+    <div class="ficha-dato ${alertaVence ? "alerta-vence" : ""}">
+      <span>Vencimiento</span>
+      <strong>${esc(textoVencimiento(prod.vencimiento))}</strong>
+    </div>`;
+  if (prod.proveedor) {
+    datos += `
+    <div class="ficha-dato ancho">
+      <span>Proveedor / Notas</span>
+      <strong>${esc(prod.proveedor)}</strong>
+    </div>`;
+  }
+  document.getElementById("ficha-datos").innerHTML = datos;
+
+  // Costo y ganancia (plegado, para que no quede a la vista del cliente)
+  const costos = document.getElementById("ficha-costos-detalle");
+  if (prod.costo > 0) {
+    const ganancia = prod.precio_venta - prod.costo;
+    const porc = ((ganancia / prod.costo) * 100).toFixed(1);
+    costos.innerHTML = `
+      <p>Costo: <strong>${pesos(prod.costo)}</strong></p>
+      <p>Ganancia por unidad: <strong>${pesos(ganancia)} (${porc}%)</strong></p>
+      <p>Stock mínimo de alerta: <strong>${esc(prod.stock_minimo)} un.</strong></p>`;
+  } else {
+    costos.innerHTML = `<p>Este producto no tiene costo cargado.</p>`;
+  }
+  document.querySelector(".ficha-costos").open = false;
+
+  modalFicha.classList.remove("oculto");
+}
+
+function cerrarFicha() {
+  modalFicha.classList.add("oculto");
+  fichaProductoId = null;
+}
+
+document.getElementById("btn-cerrar-ficha").addEventListener("click", cerrarFicha);
+
+// Tocar el fondo oscuro también cierra la ficha
+modalFicha.addEventListener("click", (e) => {
+  if (e.target === modalFicha) cerrarFicha();
+});
+
+document.getElementById("btn-editar-ficha").addEventListener("click", () => {
+  // Se toma la versión más reciente por si se sincronizó mientras estaba abierta
+  const prod = productosCache.find((p) => p.id === fichaProductoId);
+  cerrarFicha();
+  if (prod) {
+    abrirFormularioEditar(prod);
+  } else {
+    alert("Este producto ya no existe (puede que lo hayan borrado desde otro dispositivo).");
+  }
+});
+
+// Busca un código exacto: si existe abre la ficha, si no ofrece cargarlo
+function consultarCodigo(codigo) {
+  codigo = String(codigo).trim();
+  if (!codigo) return;
+  const existente = productosCache.find((p) => p.codigo === codigo);
+  if (existente) {
+    abrirFicha(existente);
+    return;
+  }
+  cerrarFicha();
+  inputBuscar.value = codigo;
+  renderizarLista();
+  if (confirm(`El código ${codigo} no está registrado. ¿Quieres cargarlo ahora?`)) {
+    abrirFormularioNuevo(codigo);
+  }
+}
+
+// Enter en el buscador (lo usa el lector USB cuando el cursor está en el buscador)
+inputBuscar.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  const valor = inputBuscar.value.trim();
+  if (!valor) return;
+
+  const exacto = productosCache.find((p) => p.codigo === valor);
+  const filtrados = obtenerFiltrados();
+
+  if (exacto || filtrados.length === 1) {
+    // Se limpia el buscador para que el próximo escaneo empiece de cero
+    inputBuscar.value = "";
+    inputBuscar.blur();
+    renderizarLista();
+    abrirFicha(exacto || filtrados[0]);
+  } else if (filtrados.length === 0 && /^\d{6,}$/.test(valor)) {
+    // Parece un código de barras que no está cargado
+    consultarCodigo(valor);
+  }
+});
+
+// Lector USB sin tocar nada: el lector "escribe" el código muy rápido y aprieta Enter.
+// Si nadie está escribiendo en un campo, se juntan esas teclas y se abre la ficha.
+let bufferEscaner = "";
+let ultimaTecla = 0;
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !modalFicha.classList.contains("oculto")) {
+    cerrarFicha();
+    return;
+  }
+
+  const el = document.activeElement;
+  const escribiendoEnCampo = el && ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName);
+  const formularioAbierto = !modalProducto.classList.contains("oculto");
+  const camaraAbierta = !modalCamara.classList.contains("oculto");
+  if (escribiendoEnCampo || formularioAbierto || camaraAbierta) return;
+
+  const ahora = Date.now();
+  if (ahora - ultimaTecla > 100) bufferEscaner = ""; // una persona escribe más lento que el lector
+  ultimaTecla = ahora;
+
+  if (e.key === "Enter") {
+    if (bufferEscaner.length >= 4) {
+      e.preventDefault();
+      consultarCodigo(bufferEscaner);
+    }
+    bufferEscaner = "";
+    return;
+  }
+
+  if (e.key.length === 1) bufferEscaner += e.key;
 });
 
 // ==========================================
