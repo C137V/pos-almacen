@@ -93,40 +93,116 @@ function eliminarPendienteSync(opId) {
 }
 
 function guardarProductosRemotosEnLocal(productosRemotos) {
-  return new Promise(async (resolve, reject) => {
-    const pendientes = await obtenerPendientesSync();
-    const idsPendientes = new Set(pendientes.map((p) => p.datos?.id).filter(Boolean));
+  return new Promise((resolve, reject) => {
+    // Todo en UNA transacción: así lo pendiente y lo local no cambian mientras decidimos
+    const tx = db.transaction(["productos", "cola_sincronizacion"], "readwrite");
+    const storeProd = tx.objectStore("productos");
+    const storeCola = tx.objectStore("cola_sincronizacion");
+    const reqCola = storeCola.getAll();
+    const reqLocales = storeProd.getAll();
+    let pendientes = null;
+    let locales = null;
 
-    const tx = db.transaction("productos", "readwrite");
-    const store = tx.objectStore("productos");
+    const aplicar = () => {
+      if (pendientes === null || locales === null) return;
 
-    for (const rem of productosRemotos) {
-      // No pisar cambios locales que aún están en cola sin subir
-      if (idsPendientes.has(rem.id)) continue;
+      const idsPendientes = new Set(pendientes.map((p) => p.datos?.id).filter(Boolean));
+      const idsRemotos = new Set(productosRemotos.map((r) => r.id));
 
-      const prodLocal = {
-        id: rem.id,
-        codigo: rem.codigo,
-        nombre: rem.nombre,
-        categoria: rem.categoria || "Almacén",
-        costo: Number(rem.costo) || 0,
-        margen: Number(rem.margen) || 0,
-        precio_venta: Number(rem.precio_venta) || 0,
-        unidades_paquete: rem.unidades_paquete || null,
-        precio_paquete: rem.precio_paquete || null,
-        stock: Number(rem.stock) || 0,
-        stock_minimo: Number(rem.stock_minimo) || 0,
-        vencimiento: rem.vencimiento || null,
-        proveedor: rem.proveedor || "",
-        foto_url: rem.foto_url || null,
-        foto: rem.foto_url || null,
-        actualizado_en: rem.actualizado_en || new Date().toISOString()
-      };
-      store.put(prodLocal);
-    }
+      // 1) Borrar lo que ya no existe en Supabase (borrado desde otro dispositivo).
+      //    Seguridad: si la nube devuelve 0 productos no borramos nada local,
+      //    para no vaciar el catálogo por un error de permisos o de red.
+      //    Tampoco se toca nada que tenga cambios locales sin subir.
+      //    Se borra ANTES de insertar para no chocar con el índice único de código.
+      if (productosRemotos.length > 0) {
+        for (const loc of locales) {
+          if (!idsRemotos.has(loc.id) && !idsPendientes.has(loc.id)) {
+            storeProd.delete(loc.id);
+          }
+        }
+      }
+
+      // 2) Guardar/actualizar lo que viene de la nube
+      for (const rem of productosRemotos) {
+        // No pisar cambios locales que aún están en cola sin subir
+        if (idsPendientes.has(rem.id)) continue;
+
+        const prodLocal = {
+          id: rem.id,
+          codigo: rem.codigo,
+          nombre: rem.nombre,
+          categoria: rem.categoria || "Almacén",
+          costo: Number(rem.costo) || 0,
+          margen: Number(rem.margen) || 0,
+          precio_venta: Number(rem.precio_venta) || 0,
+          unidades_paquete: rem.unidades_paquete || null,
+          precio_paquete: rem.precio_paquete || null,
+          stock: Number(rem.stock) || 0,
+          stock_minimo: Number(rem.stock_minimo) || 0,
+          vencimiento: rem.vencimiento || null,
+          proveedor: rem.proveedor || "",
+          foto_url: rem.foto_url || null,
+          foto: rem.foto_url || null,
+          actualizado_en: rem.actualizado_en || new Date().toISOString()
+        };
+
+        const req = storeProd.put(prodLocal);
+        // Si un producto choca (ej: código repetido en la nube), se omite ese solo
+        // en vez de cancelar toda la sincronización
+        req.onerror = (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          console.warn(`No se pudo guardar "${rem.nombre}" (código ${rem.codigo}):`, req.error?.message);
+        };
+      }
+    };
+
+    reqCola.onsuccess = () => { pendientes = reqCola.result || []; aplicar(); };
+    reqLocales.onsuccess = () => { locales = reqLocales.result || []; aplicar(); };
 
     tx.oncomplete = () => resolve();
     tx.onerror = (e) => reject(e.target.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+// Anota que una operación falló y cuándo volver a intentarla (espera creciente, máx. 10 min)
+function registrarFalloPendiente(op, err) {
+  return new Promise((resolve) => {
+    const tx = db.transaction("cola_sincronizacion", "readwrite");
+    const store = tx.objectStore("cola_sincronizacion");
+    const req = store.get(op.op_id);
+    req.onsuccess = () => {
+      const actual = req.result;
+      if (!actual) return;
+      const intentos = (actual.intentos || 0) + 1;
+      actual.intentos = intentos;
+      actual.ultimo_error = String(err?.message || err).slice(0, 300);
+      actual.proximo_intento = Date.now() + Math.min(60000 * intentos, 600000);
+      store.put(actual);
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => resolve();
+  });
+}
+
+// Tras subir una foto, guarda la URL en local sin pisar el resto del producto
+// (por si mientras tanto lo editaron)
+function actualizarFotoLocal(idProducto, fotoUrl) {
+  return new Promise((resolve) => {
+    const tx = db.transaction("productos", "readwrite");
+    const store = tx.objectStore("productos");
+    const req = store.get(idProducto);
+    req.onsuccess = () => {
+      const prod = req.result;
+      if (prod && typeof prod.foto === "string" && prod.foto.startsWith("data:image/")) {
+        prod.foto_url = fotoUrl;
+        prod.foto = fotoUrl;
+        store.put(prod);
+      }
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => resolve();
   });
 }
 
@@ -213,10 +289,10 @@ async function upsertProductoSupabase(producto) {
     throw new Error(`Error guardando producto en Supabase: ${errText}`);
   }
 
-  // Actualiza foto_url en local para no re-subir la misma foto cada vez
-  const prodActualizado = { ...producto, foto_url: fotoUrlFinal, foto: fotoUrlFinal || producto.foto };
-  const tx = db.transaction("productos", "readwrite");
-  tx.objectStore("productos").put(prodActualizado);
+  // Guarda la URL de la foto en local para no re-subir la misma foto cada vez
+  if (fotoUrlFinal) {
+    await actualizarFotoLocal(producto.id, fotoUrlFinal);
+  }
 }
 
 async function eliminarProductoSupabase(idProducto) {
@@ -232,14 +308,22 @@ async function eliminarProductoSupabase(idProducto) {
 }
 
 async function descargarProductosSupabase() {
-  const resp = await fetch(`${SUPABASE_URL}/rest/v1/productos?select=*`, {
-    headers: headersSupabase()
-  });
-  if (!resp.ok) {
-    const errText = await resp.text();
-    throw new Error(`Error descargando productos: ${errText}`);
+  const TAM_PAGINA = 500;
+  let todos = [];
+  for (let desde = 0; ; desde += TAM_PAGINA) {
+    const resp = await fetch(
+      `${SUPABASE_URL}/rest/v1/productos?select=*&order=id.asc&limit=${TAM_PAGINA}&offset=${desde}`,
+      { headers: headersSupabase() }
+    );
+    if (!resp.ok) {
+      const errText = await resp.text();
+      throw new Error(`Error descargando productos: ${errText}`);
+    }
+    const pagina = await resp.json();
+    todos = todos.concat(pagina);
+    if (pagina.length < TAM_PAGINA) break;
   }
-  return await resp.json();
+  return todos;
 }
 
 async function sincronizarTodo() {
@@ -248,17 +332,42 @@ async function sincronizarTodo() {
 
   sincronizando = true;
   try {
-    // 1. Subir operaciones pendientes en orden
+    // 1. Subir operaciones pendientes.
+    // De cada producto solo importa la ÚLTIMA operación (guarda la fila completa),
+    // así un error en un producto no bloquea a los demás ni resucita borrados.
     const pendientes = await obtenerPendientesSync();
+    const ultimaPorProducto = new Map();
     for (const op of pendientes) {
-      if (op.tabla === "productos") {
+      if (op.datos?.id) ultimaPorProducto.set(op.datos.id, op);
+    }
+
+    for (const op of pendientes) {
+      if (op.tabla !== "productos" || !op.datos?.id) {
+        await eliminarPendienteSync(op.op_id);
+        continue;
+      }
+      // Operación vieja reemplazada por otra más nueva del mismo producto
+      if (ultimaPorProducto.get(op.datos.id) !== op) {
+        await eliminarPendienteSync(op.op_id);
+        continue;
+      }
+      // Falló antes: esperar hasta su próximo intento
+      if (op.proximo_intento && op.proximo_intento > Date.now()) continue;
+
+      try {
         if (op.accion === "DELETE") {
           await eliminarProductoSupabase(op.datos.id);
         } else {
           await upsertProductoSupabase(op.datos);
         }
+        await eliminarPendienteSync(op.op_id);
+      } catch (err) {
+        console.warn(`No se pudo subir "${op.datos.nombre}":`, err.message);
+        // Sin conexión: cortar y reintentar en la próxima sincronización
+        if (err instanceof TypeError) break;
+        // Error del servidor para este producto: reintentar más tarde, seguir con los demás
+        await registrarFalloPendiente(op, err);
       }
-      await eliminarPendienteSync(op.op_id);
     }
 
     // 2. Descargar catálogo actualizado desde Supabase
@@ -549,6 +658,15 @@ document.getElementById("btn-eliminar").addEventListener("click", async () => {
   }
 });
 
+function esc(valor) {
+  return String(valor ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function diasHastaVencimiento(fechaStr) {
   if (!fechaStr) return null;
   const hoy = new Date();
@@ -596,17 +714,17 @@ function renderizarLista() {
     let tagVence = "";
     if (p.vencimiento) {
       const textoVence = diasVence < 0 ? `Vencido (${p.vencimiento})` : `Vence: ${p.vencimiento}`;
-      tagVence = `<span class="tag ${alertaVence ? "alerta-vence" : ""}">${textoVence}</span>`;
+      tagVence = `<span class="tag ${alertaVence ? "alerta-vence" : ""}">${esc(textoVence)}</span>`;
     }
 
     let tagMayor = "";
     if (p.unidades_paquete && p.precio_paquete) {
-      tagMayor = `<span class="tag mayor">Pack x${p.unidades_paquete}: $${p.precio_paquete}</span>`;
+      tagMayor = `<span class="tag mayor">Pack x${esc(p.unidades_paquete)}: $${esc(p.precio_paquete)}</span>`;
     }
 
     const imagenSrc = p.foto_url || p.foto;
     const miniatura = imagenSrc
-      ? `<img src="${imagenSrc}" alt="${p.nombre}" class="card-thumb">`
+      ? `<img src="${esc(imagenSrc)}" alt="${esc(p.nombre)}" class="card-thumb">`
       : "";
 
     card.innerHTML = `
@@ -614,14 +732,14 @@ function renderizarLista() {
         <div class="card-cuerpo">
           ${miniatura}
           <div class="card-info">
-            <div class="card-titulo">${p.nombre}</div>
-            <div class="card-codigo">#${p.codigo} • ${p.categoria}</div>
+            <div class="card-titulo">${esc(p.nombre)}</div>
+            <div class="card-codigo">#${esc(p.codigo)} • ${esc(p.categoria)}</div>
           </div>
         </div>
         <div class="card-precio">$${Number(p.precio_venta).toFixed(2)}</div>
       </div>
       <div class="card-detalles">
-        <span class="tag ${bajoStock ? "alerta-stock" : ""}">Stock: ${p.stock} un.</span>
+        <span class="tag ${bajoStock ? "alerta-stock" : ""}">Stock: ${esc(p.stock)} un.</span>
         ${tagMayor}
         ${tagVence}
       </div>
@@ -709,4 +827,4 @@ async function recargarDatos() {
       await sincronizarTodo();
     }
   });
-})();
+})();
