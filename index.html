@@ -31,11 +31,15 @@
         </div>
         <div class="campo">
           <label for="login-pass">Contraseña</label>
-          <input type="password" id="login-pass" required minlength="6" autocomplete="current-password">
+          <div class="input-con-boton">
+            <input type="password" id="login-pass" required minlength="6" autocomplete="current-password">
+            <button type="button" id="btn-ver-clave" class="btn-secundario btn-ojo" title="Mostrar contraseña">👁</button>
+          </div>
         </div>
         <button type="submit" id="btn-login" class="btn-primario btn-grande">Ingresar</button>
       </form>
       <button type="button" id="btn-modo-registro" class="btn-link">¿Sos nuevo? Crear cuenta</button>
+      <p id="ayuda-olvido" class="ayuda-olvido">¿Te olvidaste la contraseña? Pedile al dueño que te ponga una nueva.</p>
     </div>
   </div>
 
@@ -66,6 +70,26 @@
 
   <!-- Aviso flotante -->
   <div id="aviso" class="aviso oculto"></div>
+
+  <!-- Ventana de confirmación / mensaje (reemplaza a las del navegador) -->
+  <div id="modal-dialogo" class="modal oculto">
+    <div class="modal-contenido dialogo">
+      <div id="dialogo-icono" class="dialogo-icono"></div>
+      <h3 id="dialogo-titulo" class="dialogo-titulo"></h3>
+      <p id="dialogo-texto" class="dialogo-texto"></p>
+      <div id="dialogo-campo-box" class="campo oculto">
+        <label for="dialogo-campo" id="dialogo-campo-etiqueta"></label>
+        <div class="input-con-boton">
+          <input type="text" id="dialogo-campo" autocomplete="off">
+          <button type="button" id="dialogo-generar" class="btn-secundario">🎲 Generar</button>
+        </div>
+      </div>
+      <div class="dialogo-botones">
+        <button type="button" id="dialogo-no" class="btn-secundario">Cancelar</button>
+        <button type="button" id="dialogo-si" class="btn-primario">Aceptar</button>
+      </div>
+    </div>
+  </div>
 
   <main class="contenedor">
 

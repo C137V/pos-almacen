@@ -513,3 +513,50 @@ body {
 .permiso-fila.principal { font-weight: 700; }
 .permiso-fila input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--primario); flex-shrink: 0; }
 .usuario-card.inactivo .permiso-fila:not(.principal) { opacity: 0.45; }
+
+/* ===== Ventana de confirmación / mensaje ===== */
+#modal-dialogo { z-index: 250; }
+.dialogo {
+  max-width: 380px;
+  text-align: center;
+  padding: 24px 20px 18px;
+  animation: aparecer 0.15s ease-out;
+}
+@keyframes aparecer {
+  from { transform: scale(0.95); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.dialogo-icono { font-size: 2.6rem; line-height: 1; margin-bottom: 10px; }
+.dialogo-icono:empty { display: none; }
+.dialogo-titulo { font-size: 1.15rem; margin-bottom: 6px; }
+.dialogo-texto { color: #475569; font-size: 0.95rem; line-height: 1.4; margin-bottom: 16px; white-space: pre-line; }
+.dialogo-texto:empty { display: none; }
+.dialogo .campo { text-align: left; margin-bottom: 16px; }
+.dialogo .campo input { font-size: 1.1rem; font-family: monospace; letter-spacing: 0.5px; }
+.dialogo-botones { display: flex; gap: 10px; }
+.dialogo-botones button { flex: 1; padding: 13px; font-size: 1rem; }
+.dialogo-botones .btn-peligro-lleno {
+  background: var(--peligro);
+  color: white;
+  border: none;
+  border-radius: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ===== Login: ver contraseña y ayuda ===== */
+.btn-ojo { padding: 0 14px; font-size: 1.1rem; }
+.ayuda-olvido { font-size: 0.8rem; color: var(--gris); margin-top: 6px; }
+
+/* ===== Panel: botón de contraseña ===== */
+.btn-clave {
+  width: 100%;
+  margin-top: 8px;
+  background: #f8fafc;
+  border: 1px dashed var(--borde);
+  color: #334155;
+  border-radius: 8px;
+  padding: 9px;
+  font-weight: 600;
+  cursor: pointer;
+}

@@ -610,7 +610,7 @@ inputFoto.addEventListener("change", async (e) => {
     const comprimida = await comprimirImagen(archivo);
     setearPreviewFoto(comprimida);
   } catch {
-    alert("No se pudo procesar la imagen.");
+    dialogo({ icono: "🖼️", titulo: "No se pudo usar esa foto", texto: "Probá con otra imagen.", soloAceptar: true });
   }
 });
 
@@ -706,7 +706,13 @@ function abrirCamara(modo) {
     },
     () => {}
   ).catch((err) => {
-    alert("No se pudo abrir la cámara. Verifica los permisos del navegador.\n" + err);
+    dialogo({
+      icono: "📷",
+      titulo: "No se pudo abrir la cámara",
+      texto: "Revisá que el navegador tenga permiso para usar la cámara.",
+      soloAceptar: true
+    });
+    console.warn(err);
     cerrarCamara();
   });
 }
@@ -725,7 +731,7 @@ function procesarCodigoEscaneado(codigo) {
     consultarCodigo(codigo);
   } else {
     if (existente) {
-      alert(`Este código ya pertenece a "${existente.nombre}". Se abrirá para editarlo.`);
+      avisar(`Ese código ya es de "${existente.nombre}": se abrió para editarlo.`);
       abrirFormularioEditar(existente);
     } else {
       document.getElementById("codigo").value = codigo;
@@ -821,7 +827,12 @@ formProducto.addEventListener("submit", async (e) => {
 
   const duplicado = productosCache.find((p) => p.codigo === codigo && p.id !== idExistente);
   if (duplicado) {
-    alert(`Ya existe otro producto con ese código: ${duplicado.nombre}`);
+    dialogo({
+      icono: "⚠️",
+      titulo: "Código repetido",
+      texto: `Ese código ya lo tiene "${duplicado.nombre}".`,
+      soloAceptar: true
+    });
     return;
   }
 
@@ -853,7 +864,15 @@ formProducto.addEventListener("submit", async (e) => {
 document.getElementById("btn-eliminar").addEventListener("click", async () => {
   const id = document.getElementById("producto-id").value;
   const prod = productosCache.find((p) => p.id === id);
-  if (prod && confirm(`¿Seguro que quieres eliminar "${prod.nombre}"?`)) {
+  if (!prod) return;
+  const ok = await dialogo({
+    icono: "🗑️",
+    titulo: "¿Eliminar este producto?",
+    texto: `"${prod.nombre}" se borra en todos los dispositivos.`,
+    textoSi: "Eliminar",
+    peligro: true
+  });
+  if (ok) {
     await guardarProductoDB(prod, "DELETE");
     modalProducto.classList.add("oculto");
     await recargarDatos();
@@ -1087,12 +1106,17 @@ document.getElementById("btn-editar-ficha").addEventListener("click", () => {
   if (prod) {
     abrirFormularioEditar(prod);
   } else {
-    alert("Este producto ya no existe (puede que lo hayan borrado desde otro dispositivo).");
+    dialogo({
+      icono: "🔍",
+      titulo: "Este producto ya no existe",
+      texto: "Puede que lo hayan borrado desde otro dispositivo.",
+      soloAceptar: true
+    });
   }
 });
 
 // Busca un código exacto: si existe abre la ficha, si no ofrece cargarlo
-function consultarCodigo(codigo) {
+async function consultarCodigo(codigo) {
   codigo = String(codigo).trim();
   if (!codigo) return;
   const existente = productosCache.find((p) => p.codigo === codigo);
@@ -1107,7 +1131,14 @@ function consultarCodigo(codigo) {
     avisar(`El código ${codigo} no está registrado.`);
     return;
   }
-  if (confirm(`El código ${codigo} no está registrado. ¿Quieres cargarlo ahora?`)) {
+  const cargar = await dialogo({
+    icono: "📦",
+    titulo: "Producto no registrado",
+    texto: `El código ${codigo} no está cargado. ¿Querés cargarlo ahora?`,
+    textoSi: "Cargar producto",
+    textoNo: "Ahora no"
+  });
+  if (cargar) {
     abrirFormularioNuevo(codigo);
   }
 }
@@ -1150,7 +1181,7 @@ document.addEventListener("keydown", (e) => {
   const formularioAbierto = !modalProducto.classList.contains("oculto");
   const camaraAbierta = !modalCamara.classList.contains("oculto");
   const panelAbierto = !document.getElementById("modal-usuarios").classList.contains("oculto");
-  if (!permisos.activo || escribiendoEnCampo || formularioAbierto || camaraAbierta || panelAbierto) return;
+  if (!permisos.activo || resolverDialogo || escribiendoEnCampo || formularioAbierto || camaraAbierta || panelAbierto) return;
 
   const ahora = Date.now();
   if (ahora - ultimaTecla > 100) bufferEscaner = ""; // una persona escribe más lento que el lector
@@ -1223,6 +1254,86 @@ function avisar(texto) {
   clearTimeout(temporizadorAviso);
   temporizadorAviso = setTimeout(() => aviso.classList.add("oculto"), 5000);
 }
+
+// Ventana propia para confirmar o avisar (en lugar de las del navegador).
+// Devuelve una promesa: true/false, o el texto escrito si se pidió un campo (null si cancela).
+let resolverDialogo = null;
+
+function dialogo({
+  titulo = "",
+  texto = "",
+  icono = "",
+  textoSi = "Aceptar",
+  textoNo = "Cancelar",
+  soloAceptar = false,
+  peligro = false,
+  campo = null // { etiqueta, valor, generar: true }
+} = {}) {
+  const modal = document.getElementById("modal-dialogo");
+  const btnSi = document.getElementById("dialogo-si");
+  const btnNo = document.getElementById("dialogo-no");
+  const campoBox = document.getElementById("dialogo-campo-box");
+  const input = document.getElementById("dialogo-campo");
+
+  // Si había otra ventana abierta, se cierra como cancelada
+  if (resolverDialogo) resolverDialogo(campo ? null : false);
+
+  document.getElementById("dialogo-icono").textContent = icono;
+  document.getElementById("dialogo-titulo").textContent = titulo;
+  document.getElementById("dialogo-texto").textContent = texto;
+  btnSi.textContent = textoSi;
+  btnSi.className = peligro ? "btn-peligro-lleno" : "btn-primario";
+  btnNo.textContent = textoNo;
+  btnNo.classList.toggle("oculto", soloAceptar);
+
+  campoBox.classList.toggle("oculto", !campo);
+  if (campo) {
+    document.getElementById("dialogo-campo-etiqueta").textContent = campo.etiqueta || "";
+    input.value = campo.valor || "";
+    document.getElementById("dialogo-generar").classList.toggle("oculto", !campo.generar);
+  }
+
+  modal.classList.remove("oculto");
+  setTimeout(() => (campo ? input.focus() : btnSi.focus()), 50);
+
+  return new Promise((resolve) => {
+    resolverDialogo = (resultado) => {
+      resolverDialogo = null;
+      modal.classList.add("oculto");
+      resolve(resultado);
+    };
+  });
+}
+
+function responderDialogo(aceptar) {
+  if (!resolverDialogo) return;
+  const conCampo = !document.getElementById("dialogo-campo-box").classList.contains("oculto");
+  if (conCampo) resolverDialogo(aceptar ? document.getElementById("dialogo-campo").value.trim() : null);
+  else resolverDialogo(aceptar);
+}
+
+document.getElementById("dialogo-si").addEventListener("click", () => responderDialogo(true));
+document.getElementById("dialogo-no").addEventListener("click", () => responderDialogo(false));
+document.getElementById("modal-dialogo").addEventListener("click", (e) => {
+  if (e.target.id === "modal-dialogo") responderDialogo(false);
+});
+document.getElementById("dialogo-campo").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); responderDialogo(true); }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && resolverDialogo) responderDialogo(false);
+});
+
+// Contraseña fácil de dictar: palabra + 4 números (ej: "yerba4827")
+function generarClave() {
+  const palabras = ["yerba", "arroz", "fideo", "manzana", "naranja", "pan", "queso", "leche", "khali", "dulce"];
+  const palabra = palabras[Math.floor(Math.random() * palabras.length)];
+  const numeros = String(Math.floor(1000 + Math.random() * 9000));
+  return palabra + numeros;
+}
+document.getElementById("dialogo-generar").addEventListener("click", () => {
+  document.getElementById("dialogo-campo").value = generarClave();
+});
 
 function mensajeLogin(texto, tipo = "") {
   loginMensaje.textContent = texto;
@@ -1334,6 +1445,56 @@ formLogin.addEventListener("submit", async (e) => {
 
 document.getElementById("btn-modo-registro").addEventListener("click", () => cambiarModoLogin(!modoRegistro));
 
+// 👁 Mostrar / ocultar la contraseña mientras se escribe
+document.getElementById("btn-ver-clave").addEventListener("click", () => {
+  const input = document.getElementById("login-pass");
+  const mostrar = input.type === "password";
+  input.type = mostrar ? "text" : "password";
+  document.getElementById("btn-ver-clave").textContent = mostrar ? "🙈" : "👁";
+});
+
+// El dueño le pone una contraseña nueva a un empleado (las actuales no se pueden ver)
+async function cambiarClaveEmpleado(usuario) {
+  const nombre = usuario.nombre || usuario.email;
+  const nueva = await dialogo({
+    icono: "🔑",
+    titulo: `Nueva contraseña para ${nombre}`,
+    texto: "Escribila o tocá \"Generar\". Después pasásela al empleado.",
+    textoSi: "Guardar",
+    campo: { etiqueta: "Contraseña nueva (mínimo 6 caracteres)", valor: generarClave(), generar: true }
+  });
+  if (nueva === null) return;
+  if (nueva.length < 6) {
+    await dialogo({ icono: "⚠️", titulo: "Contraseña muy corta", texto: "Tiene que tener al menos 6 caracteres.", soloAceptar: true });
+    return cambiarClaveEmpleado(usuario);
+  }
+  try {
+    const resp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/cambiar_clave_empleado`, {
+      method: "POST",
+      headers: headersSupabase({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ usuario_id: usuario.id, nueva_clave: nueva })
+    });
+    if (resp.status === 404) {
+      throw new Error("Falta correr el script 4_cambiar_contrasenas.sql en Supabase.");
+    }
+    if (!resp.ok) await lanzarErrorRespuesta(resp, "Error cambiando contraseña");
+    await dialogo({
+      icono: "✅",
+      titulo: "Contraseña cambiada",
+      texto: `${nombre} ya puede entrar con:\n\n${usuario.email}\n${nueva}\n\nAnotala o pasásela ahora: después no se puede volver a ver.`,
+      textoSi: "Listo",
+      soloAceptar: true
+    });
+  } catch (err) {
+    dialogo({
+      icono: "❌",
+      titulo: "No se pudo cambiar",
+      texto: err instanceof TypeError ? "Sin conexión a internet." : err.message,
+      soloAceptar: true
+    });
+  }
+}
+
 document.getElementById("btn-revisar-aprobacion").addEventListener("click", async () => {
   if (!navigator.onLine) {
     avisar("Sin internet: no se puede revisar ahora.");
@@ -1367,9 +1528,23 @@ async function salirSinPreguntar(mensaje = "") {
 async function cerrarSesion() {
   const pendientes = (await obtenerPendientesSync()).length;
   if (pendientes > 0) {
-    if (!confirm(`Hay ${pendientes} cambio(s) sin subir. Si salís ahora se pierden. ¿Salir igual?`)) return;
-  } else if (!confirm("¿Cerrar sesión en este dispositivo?")) {
-    return;
+    const salir = await dialogo({
+      icono: "⚠️",
+      titulo: "Hay cambios sin subir",
+      texto: `${pendientes} cambio(s) todavía no llegaron a la nube. Si salís ahora se pierden.`,
+      textoSi: "Salir igual",
+      textoNo: "Esperar",
+      peligro: true
+    });
+    if (!salir) return;
+  } else {
+    const salir = await dialogo({
+      icono: "👋",
+      titulo: "¿Cerrar sesión?",
+      texto: "Para volver a entrar vas a necesitar tu email y contraseña.",
+      textoSi: "Cerrar sesión"
+    });
+    if (!salir) return;
   }
   await salirSinPreguntar();
 }
@@ -1445,8 +1620,12 @@ function renderizarUsuarios(usuarios) {
         </label>`;
       });
       html += `<p class="ayuda-panel" style="margin:6px 0 0">Consultar precios: siempre permitido.</p>`;
+      html += `<button type="button" class="btn-clave">🔑 Ponerle una contraseña nueva</button>`;
     }
     card.innerHTML = html;
+
+    const btnClave = card.querySelector(".btn-clave");
+    if (btnClave) btnClave.addEventListener("click", () => cambiarClaveEmpleado(u));
 
     card.querySelectorAll('input[type="checkbox"]').forEach((check) => {
       check.addEventListener("change", async () => {
@@ -1535,4 +1714,4 @@ function iniciarCiclos() {
     return;
   }
   await entrarALaApp();
-})();
+})();
