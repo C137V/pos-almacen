@@ -697,3 +697,7 @@ body.vista-pedidos .solo-productos { display: none !important; }
 }
 .lista-elegir { display: grid; gap: 8px; margin-bottom: 14px; max-height: 50vh; overflow-y: auto; }
 .lista-elegir button { padding: 13px; font-size: 1rem; text-align: left; }
+
+/* ===== Herramientas del dueño ===== */
+.herramientas { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.herramientas button { flex: 1; font-size: 0.85rem; }

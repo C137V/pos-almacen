@@ -132,11 +132,11 @@ function estaBajo(p) {
 
 function renderizarProveedores() {
   const cont = document.getElementById("lista-proveedores");
-  const texto = document.getElementById("buscar-proveedor").value.toLowerCase().trim();
+  const texto = sinTildes(document.getElementById("buscar-proveedor").value.trim());
   document.getElementById("btn-nuevo-proveedor").classList.toggle("oculto", !puedeVerProveedores());
 
   const lista = proveedoresCache.filter(
-    (p) => !texto || p.nombre.toLowerCase().includes(texto) || (p.contacto || "").toLowerCase().includes(texto)
+    (p) => !texto || sinTildes(p.nombre).includes(texto) || sinTildes(p.contacto).includes(texto)
   );
 
   if (lista.length === 0) {
@@ -766,8 +766,8 @@ function renderizarChecklist() {
 
 // Agregar un producto de cualquier proveedor escribiendo su nombre
 document.getElementById("pedido-agregar").addEventListener("change", (e) => {
-  const nombre = e.target.value.trim().toLowerCase();
-  const prod = productosCache.find((p) => p.nombre.toLowerCase() === nombre);
+  const nombre = sinTildes(e.target.value.trim());
+  const prod = productosCache.find((p) => sinTildes(p.nombre) === nombre);
   e.target.value = "";
   if (!prod) return;
   const existente = filasPedido.find((f) => f.producto_id === prod.id);

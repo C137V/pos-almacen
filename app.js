@@ -92,7 +92,9 @@ function eliminarPendienteSync(opId) {
   });
 }
 
-function guardarProductosRemotosEnLocal(productosRemotos) {
+// completa = true: lo que no vino de la nube se borra del dispositivo.
+// completa = false (solo cambios): se borran únicamente los ids de "borrados".
+function guardarProductosRemotosEnLocal(productosRemotos, { completa = true, borrados = [] } = {}) {
   return new Promise((resolve, reject) => {
     // Todo en UNA transacción: así lo pendiente y lo local no cambian mientras decidimos
     const tx = db.transaction(["productos", "cola_sincronizacion"], "readwrite");
@@ -114,7 +116,10 @@ function guardarProductosRemotosEnLocal(productosRemotos) {
       //    para no vaciar el catálogo por un error de permisos o de red.
       //    Tampoco se toca nada que tenga cambios locales sin subir.
       //    Se borra ANTES de insertar para no chocar con el índice único de código.
-      if (productosRemotos.length > 0) {
+      for (const id of borrados) {
+        if (!idsPendientes.has(id)) storeProd.delete(id);
+      }
+      if (completa && productosRemotos.length > 0) {
         for (const loc of locales) {
           if (!idsRemotos.has(loc.id) && !idsPendientes.has(loc.id)) {
             storeProd.delete(loc.id);
@@ -487,6 +492,68 @@ async function descargarProductosSupabase() {
   return todos;
 }
 
+// ---- Bajar productos: completo (al abrir y cada 10 min) o solo lo que cambió ----
+const CLAVE_ULTIMA_MARCA = "pos_ultima_marca";
+const CADA_CUANTO_COMPLETA = 10 * 60 * 1000;
+let ultimaCompleta = 0;
+let nubeSoportaCambios = true; // false si todavía no se corrió el script 6
+
+function guardarMarca(filas, campo) {
+  let marca = localStorage.getItem(CLAVE_ULTIMA_MARCA) || "";
+  for (const f of filas) if (f[campo] && f[campo] > marca) marca = f[campo];
+  if (marca) localStorage.setItem(CLAVE_ULTIMA_MARCA, marca);
+}
+
+// Devuelve true si llegó algo nuevo
+async function bajarProductos() {
+  const marca = localStorage.getItem(CLAVE_ULTIMA_MARCA);
+  const tocaCompleta = !marca || !nubeSoportaCambios || Date.now() - ultimaCompleta > CADA_CUANTO_COMPLETA;
+
+  if (tocaCompleta) {
+    const remotos = await descargarProductosSupabase();
+    await guardarProductosRemotosEnLocal(remotos, { completa: true });
+    ultimaCompleta = Date.now();
+    if (remotos.length && remotos[0].modificado_en === undefined) nubeSoportaCambios = false;
+    else guardarMarca(remotos, "modificado_en");
+    return true;
+  }
+
+  // Margen de 2 minutos hacia atrás por si algún cambio se guardó con demora
+  const desde = new Date(new Date(marca).getTime() - 2 * 60 * 1000).toISOString();
+  const q = encodeURIComponent(desde);
+  const [resp, respB] = await Promise.all([
+    fetch(`${SUPABASE_URL}/rest/v1/productos?select=*&modificado_en=gt.${q}&order=modificado_en.asc&limit=1000`, {
+      headers: headersSupabase()
+    }),
+    fetch(`${SUPABASE_URL}/rest/v1/productos_borrados?select=id,borrado_en&borrado_en=gt.${q}`, {
+      headers: headersSupabase()
+    })
+  ]);
+  if (resp.status === 400 || respB.status === 404) {
+    nubeSoportaCambios = false; // falta el script 6: se sigue bajando todo
+    return bajarProductos();
+  }
+  if (!resp.ok) await lanzarErrorRespuesta(resp, "Error descargando cambios");
+  if (!respB.ok) await lanzarErrorRespuesta(respB, "Error descargando borrados");
+  const cambios = await resp.json();
+  const borrados = await respB.json();
+  if (cambios.length >= 1000) {
+    ultimaCompleta = 0; // muchos cambios juntos: mejor bajar todo
+    return bajarProductos();
+  }
+  await guardarProductosRemotosEnLocal(cambios, { completa: false, borrados: borrados.map((b) => b.id) });
+  guardarMarca(cambios, "modificado_en");
+  guardarMarca(borrados, "borrado_en");
+  return cambios.length > 0 || borrados.length > 0;
+}
+
+// Para después de una carga grande (Excel): baja todo de nuevo
+async function forzarSincronizacionCompleta() {
+  ultimaCompleta = 0;
+  for (let i = 0; i < 40 && sincronizando; i++) await new Promise((r) => setTimeout(r, 250));
+  await sincronizarTodo();
+}
+
 async function sincronizarTodo() {
   if (sincronizando || !navigator.onLine) return;
   if (!SUPABASE_URL || SUPABASE_ANON_KEY.includes("PEGA_AQUI")) return;
@@ -553,8 +620,7 @@ async function sincronizarTodo() {
     }
 
     // 2. Descargar catálogo actualizado desde Supabase
-    const remotos = await descargarProductosSupabase();
-    await guardarProductosRemotosEnLocal(remotos);
+    const huboNovedades = await bajarProductos();
 
     // 3. Proveedores y pedidos (si falla, no frena lo demás)
     try {
@@ -565,8 +631,11 @@ async function sincronizarTodo() {
       console.warn("Proveedores/pedidos:", err.message);
     }
 
-    productosCache = await obtenerTodosProductos();
-    renderizarLista();
+    // Solo se redibuja la lista si algo cambió (así no "salta" mientras se mira)
+    if (huboNovedades || pendientes.length > 0) {
+      productosCache = await obtenerTodosProductos();
+      renderizarLista();
+    }
   } catch (err) {
     console.warn("Sincronización pendiente o con error:", err.message);
   } finally {
@@ -940,15 +1009,20 @@ function diasHastaVencimiento(fechaStr) {
   return Math.ceil((vence - hoy) / (1000 * 60 * 60 * 24));
 }
 
+// "Azúcar" -> "azucar": así se encuentra escriba como escriba
+function sinTildes(s) {
+  return String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
 function obtenerFiltrados() {
-  const texto = document.getElementById("input-buscar").value.toLowerCase().trim();
+  const texto = sinTildes(document.getElementById("input-buscar").value.trim());
 
   return productosCache.filter((p) => {
     const coincideTexto =
-      p.nombre.toLowerCase().includes(texto) ||
-      p.codigo.toLowerCase().includes(texto) ||
-      (p.categoria && p.categoria.toLowerCase().includes(texto)) ||
-      nombreProveedor(p.proveedor_id).toLowerCase().includes(texto);
+      sinTildes(p.nombre).includes(texto) ||
+      sinTildes(p.codigo).includes(texto) ||
+      sinTildes(p.categoria).includes(texto) ||
+      sinTildes(nombreProveedor(p.proveedor_id)).includes(texto);
 
     if (!coincideTexto) return false;
     if (filtroActual === "bajo-stock") return p.stock <= p.stock_minimo;
@@ -1439,6 +1513,7 @@ function ocultarPantallasIngreso() {
 function aplicarPermisosUI() {
   document.getElementById("btn-nuevo-producto").classList.toggle("oculto", !permisos.crear);
   document.getElementById("btn-usuarios").classList.toggle("oculto", !permisos.dueno);
+  document.getElementById("herramientas-dueno").classList.toggle("oculto", !permisos.dueno);
   actualizarPestanas();
   const nombre = perfil?.nombre || sesion?.user?.email || "";
   document.getElementById("usuario-actual").textContent = nombre + (permisos.dueno ? " (dueño)" : "");
@@ -1578,6 +1653,8 @@ async function salirSinPreguntar(mensaje = "") {
   guardarSesion(null);
   guardarPerfil(null);
   limpiarProveedoresYPedidos();
+  localStorage.removeItem(CLAVE_ULTIMA_MARCA);
+  ultimaCompleta = 0;
   await limpiarDatosLocales();
   productosCache = [];
   renderizarLista();
