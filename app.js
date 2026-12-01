@@ -140,7 +140,9 @@ function guardarProductosRemotosEnLocal(productosRemotos) {
           stock: Number(rem.stock) || 0,
           stock_minimo: Number(rem.stock_minimo) || 0,
           vencimiento: rem.vencimiento || null,
-          proveedor: rem.proveedor || "",
+          proveedor_id: rem.proveedor_id || null,
+          venta_por_peso: !!rem.venta_por_peso,
+          notas: rem.notas || "",
           foto_url: rem.foto_url || null,
           foto: rem.foto_url || null,
           actualizado_en: rem.actualizado_en || new Date().toISOString()
@@ -256,7 +258,8 @@ function calcularPermisos() {
     stock: dueno || (activo && !!p.puede_stock),
     precios: dueno || (activo && !!p.puede_precios),
     costos: dueno || (activo && !!p.puede_ver_costos),
-    borrar: dueno || (activo && !!p.puede_borrar)
+    borrar: dueno || (activo && !!p.puede_borrar),
+    pedidos: dueno || (activo && !!p.puede_pedidos)
   };
 }
 
@@ -409,7 +412,9 @@ async function upsertProductoSupabase(producto) {
     codigo: producto.codigo,
     nombre: producto.nombre,
     categoria: producto.categoria || "Almacén",
-    proveedor: producto.proveedor || "",
+    proveedor_id: producto.proveedor_id || null,
+    venta_por_peso: !!producto.venta_por_peso,
+    notas: producto.notas || "",
     foto_url: fotoUrlFinal
   };
   const datosPrecios = {
@@ -550,6 +555,15 @@ async function sincronizarTodo() {
     // 2. Descargar catálogo actualizado desde Supabase
     const remotos = await descargarProductosSupabase();
     await guardarProductosRemotosEnLocal(remotos);
+
+    // 3. Proveedores y pedidos (si falla, no frena lo demás)
+    try {
+      await descargarProveedores();
+      if (permisos.pedidos) await sincronizarPedidos();
+    } catch (err) {
+      if (err instanceof TypeError) throw err;
+      console.warn("Proveedores/pedidos:", err.message);
+    }
 
     productosCache = await obtenerTodosProductos();
     renderizarLista();
@@ -751,7 +765,7 @@ const modalProducto = document.getElementById("modal-producto");
 const formProducto = document.getElementById("form-producto");
 
 // Bloquea o esconde campos del formulario según lo que puede hacer cada persona
-const CAMPOS_BASICOS = ["codigo", "btn-escanear-form", "foto-producto", "btn-quitar-foto", "nombre", "categoria", "proveedor"];
+const CAMPOS_BASICOS = ["codigo", "btn-escanear-form", "foto-producto", "btn-quitar-foto", "nombre", "categoria", "proveedor_id", "notas"];
 const CAMPOS_PRECIOS = ["costo", "margen", "precio_venta", "unidades_paquete", "precio_paquete"];
 const CAMPOS_STOCK = ["stock", "stock_minimo", "vencimiento"];
 
@@ -763,6 +777,7 @@ function aplicarPermisosFormulario(esNuevo) {
   CAMPOS_BASICOS.forEach((id) => (document.getElementById(id).disabled = !basicos));
   CAMPOS_PRECIOS.forEach((id) => (document.getElementById(id).disabled = !precios));
   CAMPOS_STOCK.forEach((id) => (document.getElementById(id).disabled = !stock));
+  document.querySelectorAll("#selector-venta button").forEach((b) => (b.disabled = !basicos));
 
   // Costo, % y ganancia solo a la vista de quien tiene permiso
   const verCostos = permisos.costos;
@@ -770,6 +785,28 @@ function aplicarPermisosFormulario(esNuevo) {
   document.getElementById("margen").closest(".campo").classList.toggle("oculto", !verCostos);
   document.getElementById("resumen-ganancia").classList.toggle("oculto", !verCostos);
 }
+
+// "Se vende por": Unidad o Kilo. Cambia los textos del formulario.
+let ventaPorPesoForm = false;
+
+function setearVentaPorPeso(porPeso) {
+  ventaPorPesoForm = porPeso;
+  document.querySelectorAll("#selector-venta button").forEach((b) =>
+    b.classList.toggle("activo", (b.dataset.peso === "true") === porPeso)
+  );
+  const u = porPeso ? "kg" : "unidad";
+  document.getElementById("titulo-precios").textContent = `Precios y Ganancia (por ${u})`;
+  document.getElementById("label-costo").textContent = porPeso ? "Costo por kg ($)" : "Precio Costo ($)";
+  document.getElementById("label-precio").textContent = porPeso ? "Precio por kg ($) *" : "Precio Venta ($) *";
+  document.getElementById("label-stock").textContent = porPeso ? "Stock actual (kg)" : "Stock actual (unid.)";
+  document.getElementById("label-stock-minimo").textContent = porPeso ? "Mínimo alerta (kg)" : "Stock mínimo alerta";
+  // El "paquete cerrado" no aplica a lo que se vende por kilo
+  document.getElementById("bloque-paquete").classList.toggle("oculto", porPeso);
+}
+
+document.querySelectorAll("#selector-venta button").forEach((b) =>
+  b.addEventListener("click", () => setearVentaPorPeso(b.dataset.peso === "true"))
+);
 
 function abrirFormularioNuevo(codigoInicial = "") {
   if (!permisos.crear) {
@@ -784,6 +821,8 @@ function abrirFormularioNuevo(codigoInicial = "") {
   document.getElementById("stock").value = 0;
   document.getElementById("stock_minimo").value = 5;
   document.getElementById("codigo").value = codigoInicial;
+  llenarSelectorProveedores("");
+  setearVentaPorPeso(false);
   document.getElementById("btn-eliminar").classList.add("oculto");
   aplicarPermisosFormulario(true);
   actualizarTextoGanancia();
@@ -806,7 +845,9 @@ function abrirFormularioEditar(prod) {
   document.getElementById("stock").value = prod.stock ?? 0;
   document.getElementById("stock_minimo").value = prod.stock_minimo ?? 5;
   document.getElementById("vencimiento").value = prod.vencimiento || "";
-  document.getElementById("proveedor").value = prod.proveedor || "";
+  llenarSelectorProveedores(prod.proveedor_id || "");
+  document.getElementById("notas").value = prod.notas || "";
+  setearVentaPorPeso(!!prod.venta_por_peso);
 
   document.getElementById("btn-eliminar").classList.toggle("oculto", !permisos.borrar);
   aplicarPermisosFormulario(false);
@@ -846,12 +887,14 @@ formProducto.addEventListener("submit", async (e) => {
     costo: parseFloat(document.getElementById("costo").value) || 0,
     margen: parseFloat(document.getElementById("margen").value) || 0,
     precio_venta: parseFloat(document.getElementById("precio_venta").value) || 0,
-    unidades_paquete: parseInt(document.getElementById("unidades_paquete").value) || null,
-    precio_paquete: parseFloat(document.getElementById("precio_paquete").value) || null,
+    unidades_paquete: ventaPorPesoForm ? null : parseInt(document.getElementById("unidades_paquete").value) || null,
+    precio_paquete: ventaPorPesoForm ? null : parseFloat(document.getElementById("precio_paquete").value) || null,
     stock: parseFloat(document.getElementById("stock").value) || 0,
     stock_minimo: parseFloat(document.getElementById("stock_minimo").value) || 0,
     vencimiento: document.getElementById("vencimiento").value || null,
-    proveedor: document.getElementById("proveedor").value.trim(),
+    proveedor_id: document.getElementById("proveedor_id").value || null,
+    venta_por_peso: ventaPorPesoForm,
+    notas: document.getElementById("notas").value.trim(),
     actualizado_en: new Date().toISOString()
   };
 
@@ -904,7 +947,8 @@ function obtenerFiltrados() {
     const coincideTexto =
       p.nombre.toLowerCase().includes(texto) ||
       p.codigo.toLowerCase().includes(texto) ||
-      (p.categoria && p.categoria.toLowerCase().includes(texto));
+      (p.categoria && p.categoria.toLowerCase().includes(texto)) ||
+      nombreProveedor(p.proveedor_id).toLowerCase().includes(texto);
 
     if (!coincideTexto) return false;
     if (filtroActual === "bajo-stock") return p.stock <= p.stock_minimo;
@@ -962,10 +1006,10 @@ function renderizarLista() {
             <div class="card-codigo">#${esc(p.codigo)} • ${esc(p.categoria)}</div>
           </div>
         </div>
-        <div class="card-precio">$${Number(p.precio_venta).toFixed(2)}</div>
+        <div class="card-precio">$${Number(p.precio_venta).toFixed(2)}${p.venta_por_peso ? '<small>/kg</small>' : ""}</div>
       </div>
       <div class="card-detalles">
-        <span class="tag ${bajoStock ? "alerta-stock" : ""}">Stock: ${esc(p.stock)} un.</span>
+        <span class="tag ${bajoStock ? "alerta-stock" : ""}">Stock: ${esc(formatoCantidad(p.stock, p))}</span>
         ${tagMayor}
         ${tagVence}
       </div>
@@ -991,6 +1035,15 @@ document.querySelectorAll(".filtro-btn").forEach((btn) => {
 const modalFicha = document.getElementById("modal-ficha");
 const inputBuscar = document.getElementById("input-buscar");
 let fichaProductoId = null;
+
+// "12 un." o "3,5 kg" según cómo se vende el producto
+function formatoCantidad(cantidad, prod) {
+  const n = Number(cantidad) || 0;
+  if (prod && prod.venta_por_peso) {
+    return `${n.toLocaleString("es-UY", { maximumFractionDigits: 3 })} kg`;
+  }
+  return `${n.toLocaleString("es-UY", { maximumFractionDigits: 2 })} un.`;
+}
 
 function pesos(n) {
   return "$" + Number(n || 0).toFixed(2);
@@ -1031,7 +1084,8 @@ function abrirFicha(prod) {
   document.getElementById("ficha-categoria").textContent = prod.categoria || "Sin categoría";
   document.getElementById("ficha-nombre").textContent = prod.nombre;
   document.getElementById("ficha-codigo").textContent = `#${prod.codigo}`;
-  document.getElementById("ficha-precio").textContent = pesos(prod.precio_venta);
+  document.getElementById("ficha-precio").innerHTML =
+    esc(pesos(prod.precio_venta)) + (prod.venta_por_peso ? '<small> por kg</small>' : "");
 
   // Precio por paquete cerrado
   const paquete = document.getElementById("ficha-paquete");
@@ -1050,17 +1104,24 @@ function abrirFicha(prod) {
   let datos = `
     <div class="ficha-dato ${bajoStock ? "alerta-stock" : ""}">
       <span>Stock</span>
-      <strong>${esc(prod.stock)} un.${bajoStock ? " ⚠️" : ""}</strong>
+      <strong>${esc(formatoCantidad(prod.stock, prod))}${bajoStock ? " ⚠️" : ""}</strong>
     </div>
     <div class="ficha-dato ${alertaVence ? "alerta-vence" : ""}">
       <span>Vencimiento</span>
       <strong>${esc(textoVencimiento(prod.vencimiento))}</strong>
     </div>`;
-  if (prod.proveedor) {
+  if (prod.proveedor_id) {
     datos += `
     <div class="ficha-dato ancho">
-      <span>Proveedor / Notas</span>
-      <strong>${esc(prod.proveedor)}</strong>
+      <span>Proveedor</span>
+      <strong>${esc(nombreProveedor(prod.proveedor_id))}</strong>
+    </div>`;
+  }
+  if (prod.notas) {
+    datos += `
+    <div class="ficha-dato ancho">
+      <span>Notas</span>
+      <strong>${esc(prod.notas)}</strong>
     </div>`;
   }
   document.getElementById("ficha-datos").innerHTML = datos;
@@ -1071,9 +1132,9 @@ function abrirFicha(prod) {
     const ganancia = prod.precio_venta - prod.costo;
     const porc = ((ganancia / prod.costo) * 100).toFixed(1);
     costos.innerHTML = `
-      <p>Costo: <strong>${pesos(prod.costo)}</strong></p>
-      <p>Ganancia por unidad: <strong>${pesos(ganancia)} (${porc}%)</strong></p>
-      <p>Stock mínimo de alerta: <strong>${esc(prod.stock_minimo)} un.</strong></p>`;
+      <p>Costo${prod.venta_por_peso ? " por kg" : ""}: <strong>${pesos(prod.costo)}</strong></p>
+      <p>Ganancia ${prod.venta_por_peso ? "por kg" : "por unidad"}: <strong>${pesos(ganancia)} (${porc}%)</strong></p>
+      <p>Stock mínimo de alerta: <strong>${esc(formatoCantidad(prod.stock_minimo, prod))}</strong></p>`;
   } else {
     costos.innerHTML = `<p>Este producto no tiene costo cargado.</p>`;
   }
@@ -1378,6 +1439,7 @@ function ocultarPantallasIngreso() {
 function aplicarPermisosUI() {
   document.getElementById("btn-nuevo-producto").classList.toggle("oculto", !permisos.crear);
   document.getElementById("btn-usuarios").classList.toggle("oculto", !permisos.dueno);
+  actualizarPestanas();
   const nombre = perfil?.nombre || sesion?.user?.email || "";
   document.getElementById("usuario-actual").textContent = nombre + (permisos.dueno ? " (dueño)" : "");
 }
@@ -1515,6 +1577,7 @@ async function salirSinPreguntar(mensaje = "") {
   }
   guardarSesion(null);
   guardarPerfil(null);
+  limpiarProveedoresYPedidos();
   await limpiarDatosLocales();
   productosCache = [];
   renderizarLista();
@@ -1558,7 +1621,8 @@ const PERMISOS_EDITABLES = [
   { campo: "puede_stock", texto: "Actualizar stock y vencimiento" },
   { campo: "puede_precios", texto: "Cambiar precios y packs" },
   { campo: "puede_ver_costos", texto: "Ver costo y ganancia" },
-  { campo: "puede_borrar", texto: "Borrar productos" }
+  { campo: "puede_borrar", texto: "Borrar productos" },
+  { campo: "puede_pedidos", texto: "Proveedores y pedidos" }
 ];
 
 async function cargarUsuarios() {

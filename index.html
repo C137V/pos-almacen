@@ -91,10 +91,141 @@
     </div>
   </div>
 
+  <!-- Pestañas: Productos / Proveedores / Pedidos -->
+  <nav id="pestanas" class="pestanas oculto">
+    <button type="button" class="pestana activa" data-vista="productos">📦 Productos</button>
+    <button type="button" class="pestana" data-vista="proveedores">🚚 Proveedores</button>
+    <button type="button" class="pestana" data-vista="pedidos">📝 Pedidos</button>
+  </nav>
+
   <main class="contenedor">
 
+    <!-- ===== VISTA PROVEEDORES ===== -->
+    <section id="vista-proveedores" class="oculto">
+      <div class="acciones-superiores">
+        <div class="buscador-box">
+          <input type="text" id="buscar-proveedor" placeholder="Buscar proveedor...">
+        </div>
+        <button type="button" id="btn-nuevo-proveedor" class="btn-primario">+ Nuevo proveedor</button>
+      </div>
+      <div id="lista-proveedores" class="lista-simple"></div>
+    </section>
+
+    <!-- ===== VISTA PEDIDOS ===== -->
+    <section id="vista-pedidos" class="oculto">
+      <div class="acciones-superiores">
+        <button type="button" id="btn-nuevo-pedido" class="btn-primario btn-grande">+ Nuevo pedido</button>
+      </div>
+      <div id="lista-pedidos" class="lista-simple"></div>
+    </section>
+
+    <!-- Formulario de proveedor -->
+    <div id="modal-proveedor" class="modal oculto">
+      <div class="modal-contenido">
+        <div class="modal-header">
+          <h2 id="titulo-proveedor">Nuevo proveedor</h2>
+          <button type="button" id="btn-cerrar-proveedor" class="btn-cerrar">✕</button>
+        </div>
+        <form id="form-proveedor">
+          <input type="hidden" id="proveedor-id">
+          <div class="campo">
+            <label for="prov-nombre">Nombre *</label>
+            <input type="text" id="prov-nombre" required placeholder="Ej: Distribuidora Norte">
+          </div>
+          <div class="fila-doble">
+            <div class="campo">
+              <label for="prov-contacto">Preventista / Contacto</label>
+              <input type="text" id="prov-contacto" placeholder="Ej: Carlos">
+            </div>
+            <div class="campo">
+              <label for="prov-telefono">Celular / WhatsApp</label>
+              <input type="tel" id="prov-telefono" inputmode="tel" placeholder="Ej: 099 123 456">
+            </div>
+          </div>
+          <div class="campo">
+            <label for="prov-dias">Días de visita o pedido</label>
+            <input type="text" id="prov-dias" placeholder="Ej: Pasa los martes, entrega el jueves">
+          </div>
+          <div class="campo">
+            <label for="prov-notas">Notas</label>
+            <input type="text" id="prov-notas" placeholder="Ej: pedido mínimo $3000, paga contado">
+          </div>
+          <div class="botones-form">
+            <button type="button" id="btn-eliminar-proveedor" class="btn-peligro oculto">Eliminar</button>
+            <button type="submit" class="btn-primario btn-grande">Guardar proveedor</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Ficha del proveedor con sus productos -->
+    <div id="modal-proveedor-detalle" class="modal oculto">
+      <div class="modal-contenido">
+        <div class="modal-header">
+          <h2 id="detalle-prov-nombre"></h2>
+          <button type="button" id="btn-cerrar-proveedor-detalle" class="btn-cerrar">✕</button>
+        </div>
+        <div id="detalle-prov-datos"></div>
+        <div class="botones-fila">
+          <button type="button" id="btn-editar-proveedor" class="btn-secundario">✏️ Editar</button>
+          <button type="button" id="btn-pedido-proveedor" class="btn-primario">📝 Nuevo pedido</button>
+        </div>
+        <h3 class="subtitulo" id="detalle-prov-titulo-productos"></h3>
+        <div id="detalle-prov-productos"></div>
+      </div>
+    </div>
+
+    <!-- Pedido: armar, enviar, comprar, recibir -->
+    <div id="modal-pedido" class="modal oculto">
+      <div class="modal-contenido modal-ancho">
+        <div class="modal-header">
+          <div>
+            <h2 id="pedido-titulo"></h2>
+            <span id="pedido-estado" class="estado-pedido"></span>
+          </div>
+          <button type="button" id="btn-cerrar-pedido" class="btn-cerrar">✕</button>
+        </div>
+
+        <div class="selector-unidad selector-modo">
+          <button type="button" data-modo="armar" class="activo">✏️ Armar</button>
+          <button type="button" data-modo="lista">✅ Lista para comprar</button>
+        </div>
+
+        <!-- Modo armar: cantidades a mano -->
+        <div id="pedido-modo-armar">
+          <p class="ayuda-panel">Poné cuánto pedir de cada producto. Los que tienen poco stock aparecen primero.</p>
+          <div id="pedido-items"></div>
+          <div class="campo agregar-otro">
+            <label for="pedido-agregar">+ Agregar otro producto (de cualquier proveedor)</label>
+            <input type="text" id="pedido-agregar" list="lista-todos-productos" placeholder="Escribí el nombre...">
+            <datalist id="lista-todos-productos"></datalist>
+          </div>
+          <div class="campo">
+            <label for="pedido-notas">Notas del pedido</label>
+            <input type="text" id="pedido-notas" placeholder="Ej: traer factura, entregar antes de las 10">
+          </div>
+        </div>
+
+        <!-- Modo lista: para el preventista o el mayorista, con tildes -->
+        <div id="pedido-modo-lista" class="oculto">
+          <p class="ayuda-panel">Tocá cada producto a medida que lo comprás o lo anota el preventista.</p>
+          <div id="pedido-checklist"></div>
+        </div>
+
+        <p id="pedido-total" class="pedido-total"></p>
+
+        <div class="botones-pedido">
+          <button type="button" id="btn-pedido-whatsapp" class="btn-whatsapp">📲 Enviar por WhatsApp</button>
+          <button type="button" id="btn-pedido-imprimir" class="btn-secundario">🖨️ Imprimir</button>
+          <button type="button" id="btn-pedido-recibir" class="btn-exito">📥 Llegó: sumar al stock</button>
+          <button type="button" id="btn-pedido-eliminar" class="btn-peligro">🗑️ Eliminar</button>
+          <button type="button" id="btn-pedido-guardar" class="btn-primario btn-grande">Guardar</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Buscador rápido y botón de nuevo producto -->
-    <section class="acciones-superiores">
+    <section class="acciones-superiores solo-productos">
       <div class="buscador-box">
         <input type="text" id="input-buscar" placeholder="Buscar o escanear código...">
         <button type="button" id="btn-escanear-buscar" class="btn-icono" title="Escanear para buscar">📷</button>
@@ -103,7 +234,7 @@
     </section>
 
     <!-- Filtros rápidos de alerta -->
-    <section class="filtros">
+    <section class="filtros solo-productos">
       <button class="filtro-btn activo" data-filtro="todos">Todos</button>
       <button class="filtro-btn" data-filtro="bajo-stock">Stock Bajo</button>
       <button class="filtro-btn" data-filtro="por-vencer">Próximos a Vencer</button>
@@ -173,12 +304,29 @@
             </div>
           </div>
 
+          <!-- Proveedor y forma de venta -->
+          <div class="fila-doble">
+            <div class="campo">
+              <label for="proveedor_id">Proveedor</label>
+              <select id="proveedor_id">
+                <option value="">— Sin proveedor —</option>
+              </select>
+            </div>
+            <div class="campo">
+              <label>Se vende por</label>
+              <div class="selector-unidad" id="selector-venta">
+                <button type="button" data-peso="false" class="activo">Unidad</button>
+                <button type="button" data-peso="true">Kilo</button>
+              </div>
+            </div>
+          </div>
+
           <!-- Bloque de Precios y Ganancia -->
           <div class="tarjeta-interna">
-            <h4>Precios y Ganancia (por unidad)</h4>
+            <h4 id="titulo-precios">Precios y Ganancia (por unidad)</h4>
             <div class="fila-triple">
               <div class="campo">
-                <label for="costo">Precio Costo ($)</label>
+                <label for="costo" id="label-costo">Precio Costo ($)</label>
                 <input type="number" id="costo" step="0.01" min="0" placeholder="0.00">
               </div>
               <div class="campo">
@@ -186,7 +334,7 @@
                 <input type="number" id="margen" step="0.1" value="30" placeholder="30">
               </div>
               <div class="campo">
-                <label for="precio_venta">Precio Venta ($) *</label>
+                <label for="precio_venta" id="label-precio">Precio Venta ($) *</label>
                 <input type="number" id="precio_venta" step="0.01" min="0" required placeholder="0.00">
               </div>
             </div>
@@ -194,7 +342,7 @@
           </div>
 
           <!-- Bloque de Venta por Mayor / Paquete Cerrado -->
-          <div class="tarjeta-interna">
+          <div class="tarjeta-interna" id="bloque-paquete">
             <h4>Paquete Cerrado / Por Mayor (Opcional)</h4>
             <div class="fila-doble">
               <div class="campo">
@@ -214,12 +362,12 @@
             <h4>Stock y Vencimiento</h4>
             <div class="fila-triple">
               <div class="campo">
-                <label for="stock">Stock actual (unid.)</label>
-                <input type="number" id="stock" step="0.01" value="0">
+                <label for="stock" id="label-stock">Stock actual (unid.)</label>
+                <input type="number" id="stock" step="any" value="0">
               </div>
               <div class="campo">
-                <label for="stock_minimo">Stock mínimo alerta</label>
-                <input type="number" id="stock_minimo" step="1" value="5">
+                <label for="stock_minimo" id="label-stock-minimo">Stock mínimo alerta</label>
+                <input type="number" id="stock_minimo" step="any" value="5">
               </div>
               <div class="campo">
                 <label for="vencimiento">Vencimiento</label>
@@ -228,10 +376,10 @@
             </div>
           </div>
 
-          <!-- Campo opcional extra para futuro -->
+          <!-- Notas -->
           <div class="campo">
-            <label for="proveedor">Proveedor / Notas (Opcional)</label>
-            <input type="text" id="proveedor" placeholder="Ej: Distribuidora Norte">
+            <label for="notas">Notas (Opcional)</label>
+            <input type="text" id="notas" placeholder="Ej: viene en caja de 12, pedir los martes">
           </div>
 
           <div class="botones-form">
@@ -290,12 +438,16 @@
     </div>
 
     <!-- Lista de Productos -->
-    <section id="lista-productos" class="grid-productos">
+    <section id="lista-productos" class="grid-productos solo-productos">
       <!-- Se llena automáticamente con JavaScript -->
     </section>
 
   </main>
 
+  <!-- Hoja que se usa solo al imprimir un pedido -->
+  <div id="zona-impresion"></div>
+
   <script src="app.js"></script>
+  <script src="proveedores.js"></script>
 </body>
 </html>

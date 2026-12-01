@@ -560,3 +560,140 @@ body {
   font-weight: 600;
   cursor: pointer;
 }
+
+/* ===== Venta por kilo ===== */
+.card-precio small, .ficha-precio small { font-size: 0.55em; font-weight: 700; color: var(--gris); margin-left: 2px; }
+.selector-unidad {
+  display: flex;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.selector-unidad button {
+  flex: 1;
+  padding: 10px;
+  border: none;
+  background: white;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.selector-unidad button.activo { background: #1e293b; color: white; }
+.selector-unidad button:disabled { cursor: default; opacity: 0.7; }
+
+/* ===== Pestañas ===== */
+.pestanas {
+  display: flex;
+  background: #1e293b;
+  padding: 0 10px 8px;
+  gap: 6px;
+  overflow-x: auto;
+}
+.pestana {
+  flex: 1;
+  background: #334155;
+  color: #cbd5e1;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 8px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pestana.activa { background: white; color: #1e293b; }
+body.vista-proveedores .solo-productos,
+body.vista-pedidos .solo-productos { display: none !important; }
+
+/* ===== Listas de proveedores y pedidos ===== */
+.lista-simple { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
+.item-lista {
+  background: white;
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  padding: 14px;
+  cursor: pointer;
+}
+.item-lista:active { transform: scale(0.99); }
+.item-titulo { font-weight: 700; font-size: 1rem; display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+.item-sub { font-size: 0.82rem; color: var(--gris); margin-top: 4px; }
+.item-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 0.8rem; }
+.vacio { color: var(--gris); text-align: center; padding: 30px; grid-column: 1 / -1; }
+.subtitulo { font-size: 0.95rem; margin: 16px 0 8px; }
+.botones-fila { display: flex; gap: 8px; margin: 12px 0; }
+.botones-fila button { flex: 1; }
+.dato-linea { font-size: 0.9rem; margin: 4px 0; }
+.dato-linea a { color: var(--primario); font-weight: 600; }
+.fila-producto-prov {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid #f1f5f9;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+.fila-producto-prov .derecha { text-align: right; white-space: nowrap; }
+.fila-producto-prov .bajo { color: #b45309; font-weight: 700; }
+
+/* ===== Pedido ===== */
+.modal-ancho { max-width: 680px; }
+#modal-proveedor { z-index: 60; }
+.estado-pedido, .estado-chip { font-size: 0.75rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+.estado-borrador { background: #e2e8f0; color: #334155; }
+.estado-enviado { background: #dbeafe; color: #1e40af; }
+.estado-recibido { background: #dcfce7; color: #166534; }
+.selector-modo { margin-bottom: 12px; }
+.fila-pedido {
+  display: grid;
+  grid-template-columns: 1fr 78px 100px;
+  gap: 8px;
+  align-items: center;
+  padding: 9px 0;
+  border-top: 1px solid #f1f5f9;
+}
+.fila-pedido .nombre { font-weight: 600; font-size: 0.92rem; }
+.fila-pedido .info { font-size: 0.78rem; color: var(--gris); }
+.fila-pedido .info.bajo { color: #b45309; font-weight: 700; }
+.fila-pedido input, .fila-pedido select {
+  padding: 9px 6px;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  font-size: 1rem;
+  width: 100%;
+  background: white;
+}
+.fila-pedido input.con-cantidad { border-color: var(--primario); background: #eff6ff; font-weight: 700; }
+.agregar-otro { margin-top: 12px; }
+.check-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 4px;
+  border-top: 1px solid #f1f5f9;
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+.check-item input { width: 26px; height: 26px; accent-color: var(--exito); flex-shrink: 0; }
+.check-item.hecho span { text-decoration: line-through; color: #94a3b8; }
+.check-item .cant { font-weight: 800; min-width: 90px; }
+.pedido-total { font-weight: 700; text-align: right; margin: 10px 0; color: var(--primario-oscuro); }
+.pedido-total:empty { display: none; }
+.botones-pedido { display: flex; flex-wrap: wrap; gap: 8px; }
+.botones-pedido button { flex: 1 1 45%; padding: 12px; }
+.botones-pedido .btn-grande { flex-basis: 100%; }
+.btn-whatsapp { background: #16a34a; color: white; border: none; border-radius: 10px; font-weight: 600; cursor: pointer; }
+.btn-exito { background: #dcfce7; color: #166534; border: 1px solid #86efac; border-radius: 10px; font-weight: 600; cursor: pointer; }
+
+/* ===== Impresión de pedidos ===== */
+#zona-impresion { display: none; }
+@media print {
+  body.imprimiendo > *:not(#zona-impresion) { display: none !important; }
+  body.imprimiendo #zona-impresion { display: block; padding: 10px; font-size: 13pt; color: black; }
+  #zona-impresion h1 { font-size: 16pt; margin-bottom: 4px; }
+  #zona-impresion table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  #zona-impresion td, #zona-impresion th { border-bottom: 1px solid #999; padding: 6px 4px; text-align: left; }
+  #zona-impresion .caja { width: 18px; height: 18px; border: 1.5px solid black; display: inline-block; }
+}
+.lista-elegir { display: grid; gap: 8px; margin-bottom: 14px; max-height: 50vh; overflow-y: auto; }
+.lista-elegir button { padding: 13px; font-size: 1rem; text-align: left; }
