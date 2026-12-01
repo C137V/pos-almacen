@@ -206,15 +206,163 @@ function actualizarFotoLocal(idProducto, fotoUrl) {
   });
 }
 
+function limpiarDatosLocales() {
+  return new Promise((resolve) => {
+    const tx = db.transaction(["productos", "cola_sincronizacion"], "readwrite");
+    tx.objectStore("productos").clear();
+    tx.objectStore("cola_sincronizacion").clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => resolve();
+  });
+}
+
+// ==========================================
+// 1b. SESIÓN Y PERMISOS
+// ==========================================
+const CLAVE_SESION = "pos_sesion";
+const CLAVE_PERFIL = "pos_perfil";
+let sesion = null;   // { access_token, refresh_token, expires_at, user: { id, email } }
+let perfil = null;   // fila de la tabla "perfiles"
+let permisos = {};
+
+class ErrorPermiso extends Error {}
+class ErrorSesion extends Error {}
+
+function leerJSONGuardado(clave) {
+  try { return JSON.parse(localStorage.getItem(clave)); } catch { return null; }
+}
+
+function guardarSesion(nueva) {
+  sesion = nueva;
+  if (nueva) localStorage.setItem(CLAVE_SESION, JSON.stringify(nueva));
+  else localStorage.removeItem(CLAVE_SESION);
+}
+
+function guardarPerfil(nuevo) {
+  perfil = nuevo;
+  if (nuevo) localStorage.setItem(CLAVE_PERFIL, JSON.stringify(nuevo));
+  else localStorage.removeItem(CLAVE_PERFIL);
+  calcularPermisos();
+}
+
+function calcularPermisos() {
+  const p = perfil;
+  const activo = !!(p && p.activo);
+  const dueno = activo && p.rol === "dueno";
+  permisos = {
+    activo,
+    dueno,
+    crear: dueno || (activo && !!p.puede_crear),
+    stock: dueno || (activo && !!p.puede_stock),
+    precios: dueno || (activo && !!p.puede_precios),
+    costos: dueno || (activo && !!p.puede_ver_costos),
+    borrar: dueno || (activo && !!p.puede_borrar)
+  };
+}
+
+function sesionDesdeRespuesta(d) {
+  return {
+    access_token: d.access_token,
+    refresh_token: d.refresh_token,
+    expires_at: d.expires_at || Math.floor(Date.now() / 1000) + (d.expires_in || 3600),
+    user: { id: d.user?.id, email: d.user?.email }
+  };
+}
+
+function traducirErrorAuth(d) {
+  const original = d.msg || d.error_description || d.message || d.error || "";
+  const m = original.toLowerCase();
+  if (m.includes("invalid login")) return "Email o contraseña incorrectos.";
+  if (m.includes("already registered") || m.includes("already been registered")) return "Ese email ya tiene una cuenta. Usá \"Ingresar\".";
+  if (m.includes("password should") || m.includes("weak")) return "La contraseña debe tener al menos 6 caracteres.";
+  if (m.includes("email not confirmed")) return "Falta confirmar el email: revisá tu correo.";
+  if (m.includes("signups not allowed") || m.includes("signup is disabled")) return "La creación de cuentas está desactivada.";
+  if (m.includes("rate limit")) return "Demasiados intentos. Esperá unos minutos.";
+  return original || "Ocurrió un error. Probá de nuevo.";
+}
+
+async function pedirAuth(ruta, cuerpo) {
+  const resp = await fetch(`${SUPABASE_URL}/auth/v1/${ruta}`, {
+    method: "POST",
+    headers: { apikey: SUPABASE_ANON_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify(cuerpo)
+  });
+  const datos = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(traducirErrorAuth(datos));
+  return datos;
+}
+
+async function iniciarSesion(email, clave) {
+  const d = await pedirAuth("token?grant_type=password", { email, password: clave });
+  guardarSesion(sesionDesdeRespuesta(d));
+}
+
+// Devuelve true si quedó con la sesión iniciada (si Supabase pide confirmar email, devuelve false)
+async function registrarse(nombre, email, clave) {
+  const d = await pedirAuth("signup", { email, password: clave, data: { nombre } });
+  if (d.access_token) {
+    guardarSesion(sesionDesdeRespuesta(d));
+    return true;
+  }
+  return false;
+}
+
+// El "pase" de Supabase dura 1 hora; se renueva solo antes de que venza
+async function renovarSesionSiHaceFalta() {
+  if (!sesion || !navigator.onLine) return;
+  const ahora = Date.now() / 1000;
+  if (sesion.expires_at - ahora > 120) return;
+  try {
+    const d = await pedirAuth("token?grant_type=refresh_token", { refresh_token: sesion.refresh_token });
+    guardarSesion(sesionDesdeRespuesta(d));
+  } catch (err) {
+    if (err instanceof TypeError) return; // sin conexión: se reintenta después
+    // El pase ya no sirve (por ejemplo, el dueño borró la cuenta): volver a ingresar
+    await salirSinPreguntar("Tu sesión venció. Ingresá de nuevo.");
+    throw new ErrorSesion("Sesión vencida");
+  }
+}
+
+async function cargarPerfil() {
+  const resp = await fetch(
+    `${SUPABASE_URL}/rest/v1/perfiles?id=eq.${encodeURIComponent(sesion.user.id)}&select=*`,
+    { headers: headersSupabase() }
+  );
+  if (resp.status === 401) {
+    sesion.expires_at = 0; // forzar renovación en el próximo intento
+    throw new ErrorSesion("Sesión vencida");
+  }
+  if (!resp.ok) throw new Error(`Error leyendo perfil: ${await resp.text()}`);
+  const filas = await resp.json();
+  guardarPerfil(filas[0] || null);
+}
+
 // ==========================================
 // 2. SINCRONIZACIÓN CON SUPABASE + STORAGE
 // ==========================================
 function headersSupabase(extra = {}) {
   return {
     apikey: SUPABASE_ANON_KEY,
-    Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+    Authorization: `Bearer ${sesion?.access_token || SUPABASE_ANON_KEY}`,
     ...extra
   };
+}
+
+// Convierte una respuesta con error en el tipo de error que corresponde
+async function lanzarErrorRespuesta(resp, contexto) {
+  const texto = await resp.text();
+  let datos = {};
+  try { datos = JSON.parse(texto); } catch {}
+  if (resp.status === 401 && /jwt/i.test(texto)) {
+    if (sesion) sesion.expires_at = 0;
+    throw new ErrorSesion("Sesión vencida");
+  }
+  if (resp.status === 401 || resp.status === 403 || datos.code === "42501" ||
+      datos.code === "P0001" || /row-level security/i.test(texto)) {
+    const msg = datos.code === "P0001" && datos.message ? datos.message : "No tenés permiso para hacer ese cambio";
+    throw new ErrorPermiso(msg);
+  }
+  throw new Error(`${contexto}: ${texto}`);
 }
 
 async function base64ABlob(dataUrl) {
@@ -240,10 +388,7 @@ async function subirFotoStorage(productoId, dataUrl) {
     body: blob
   });
 
-  if (!resp.ok) {
-    const errText = await resp.text();
-    throw new Error(`Error subiendo foto: ${errText}`);
-  }
+  if (!resp.ok) await lanzarErrorRespuesta(resp, "Error subiendo foto");
 
   return `${SUPABASE_URL}/storage/v1/object/public/${BUCKET_FOTOS}/${rutaArchivo}?t=${Date.now()}`;
 }
@@ -251,46 +396,63 @@ async function subirFotoStorage(productoId, dataUrl) {
 async function upsertProductoSupabase(producto) {
   let fotoUrlFinal = producto.foto_url || null;
 
-  if (producto.foto && producto.foto.startsWith("data:image/")) {
-    fotoUrlFinal = await subirFotoStorage(producto.id, producto.foto);
-  } else if (!producto.foto) {
-    fotoUrlFinal = null;
+  // La foto solo la cambia quien puede cargar/editar datos del producto
+  if (permisos.crear) {
+    if (producto.foto && producto.foto.startsWith("data:image/")) {
+      fotoUrlFinal = await subirFotoStorage(producto.id, producto.foto);
+    } else if (!producto.foto) {
+      fotoUrlFinal = null;
+    }
   }
 
-  const fila = {
-    id: producto.id,
+  const datosBasicos = {
     codigo: producto.codigo,
     nombre: producto.nombre,
     categoria: producto.categoria || "Almacén",
+    proveedor: producto.proveedor || "",
+    foto_url: fotoUrlFinal
+  };
+  const datosPrecios = {
     costo: producto.costo ?? 0,
     margen: producto.margen ?? 30,
     precio_venta: producto.precio_venta ?? 0,
     unidades_paquete: producto.unidades_paquete ?? null,
-    precio_paquete: producto.precio_paquete ?? null,
+    precio_paquete: producto.precio_paquete ?? null
+  };
+  const datosStock = {
     stock: producto.stock ?? 0,
     stock_minimo: producto.stock_minimo ?? 5,
-    vencimiento: producto.vencimiento || null,
-    proveedor: producto.proveedor || "",
-    foto_url: fotoUrlFinal,
-    actualizado_en: producto.actualizado_en || new Date().toISOString()
+    vencimiento: producto.vencimiento || null
   };
+  const actualizado_en = producto.actualizado_en || new Date().toISOString();
 
-  const resp = await fetch(`${SUPABASE_URL}/rest/v1/productos?on_conflict=id`, {
-    method: "POST",
-    headers: headersSupabase({
-      "Content-Type": "application/json",
-      Prefer: "resolution=merge-duplicates,return=representation"
-    }),
-    body: JSON.stringify(fila)
+  // 1) Si el producto ya existe: se mandan SOLO los datos que esta persona puede cambiar
+  const cambios = { actualizado_en };
+  if (permisos.crear) Object.assign(cambios, datosBasicos);
+  if (permisos.precios) Object.assign(cambios, datosPrecios);
+  if (permisos.stock) Object.assign(cambios, datosStock);
+
+  const resp = await fetch(`${SUPABASE_URL}/rest/v1/productos?id=eq.${encodeURIComponent(producto.id)}`, {
+    method: "PATCH",
+    headers: headersSupabase({ "Content-Type": "application/json", Prefer: "return=representation" }),
+    body: JSON.stringify(cambios)
   });
+  if (!resp.ok) await lanzarErrorRespuesta(resp, "Error guardando producto");
+  const actualizados = await resp.json();
 
-  if (!resp.ok) {
-    const errText = await resp.text();
-    throw new Error(`Error guardando producto en Supabase: ${errText}`);
+  // 2) Si no existía en la nube: es un producto nuevo y se manda completo
+  if (actualizados.length === 0) {
+    const fila = { id: producto.id, ...datosBasicos, ...datosPrecios, ...datosStock, actualizado_en };
+    const resp2 = await fetch(`${SUPABASE_URL}/rest/v1/productos`, {
+      method: "POST",
+      headers: headersSupabase({ "Content-Type": "application/json", Prefer: "return=minimal" }),
+      body: JSON.stringify(fila)
+    });
+    if (!resp2.ok) await lanzarErrorRespuesta(resp2, "Error creando producto");
   }
 
   // Guarda la URL de la foto en local para no re-subir la misma foto cada vez
-  if (fotoUrlFinal) {
+  if (fotoUrlFinal && permisos.crear) {
     await actualizarFotoLocal(producto.id, fotoUrlFinal);
   }
 }
@@ -301,10 +463,7 @@ async function eliminarProductoSupabase(idProducto) {
     headers: headersSupabase()
   });
 
-  if (!resp.ok) {
-    const errText = await resp.text();
-    throw new Error(`Error eliminando en Supabase: ${errText}`);
-  }
+  if (!resp.ok) await lanzarErrorRespuesta(resp, "Error eliminando en Supabase");
 }
 
 async function descargarProductosSupabase() {
@@ -315,10 +474,7 @@ async function descargarProductosSupabase() {
       `${SUPABASE_URL}/rest/v1/productos?select=*&order=id.asc&limit=${TAM_PAGINA}&offset=${desde}`,
       { headers: headersSupabase() }
     );
-    if (!resp.ok) {
-      const errText = await resp.text();
-      throw new Error(`Error descargando productos: ${errText}`);
-    }
+    if (!resp.ok) await lanzarErrorRespuesta(resp, "Error descargando productos");
     const pagina = await resp.json();
     todos = todos.concat(pagina);
     if (pagina.length < TAM_PAGINA) break;
@@ -329,9 +485,24 @@ async function descargarProductosSupabase() {
 async function sincronizarTodo() {
   if (sincronizando || !navigator.onLine) return;
   if (!SUPABASE_URL || SUPABASE_ANON_KEY.includes("PEGA_AQUI")) return;
+  if (!sesion || !permisos.activo) return;
 
   sincronizando = true;
   try {
+    // 0. Renovar el pase si está por vencer y releer permisos (por si el dueño los cambió)
+    await renovarSesionSiHaceFalta();
+    if (!sesion) return;
+    const permisosAntes = JSON.stringify(permisos);
+    await cargarPerfil();
+    if (!permisos.activo) {
+      mostrarPantallaPendiente();
+      return;
+    }
+    if (JSON.stringify(permisos) !== permisosAntes) {
+      aplicarPermisosUI();
+      avisar("Tus permisos cambiaron.");
+    }
+
     // 1. Subir operaciones pendientes.
     // De cada producto solo importa la ÚLTIMA operación (guarda la fila completa),
     // así un error en un producto no bloquea a los demás ni resucita borrados.
@@ -363,8 +534,14 @@ async function sincronizarTodo() {
         await eliminarPendienteSync(op.op_id);
       } catch (err) {
         console.warn(`No se pudo subir "${op.datos.nombre}":`, err.message);
-        // Sin conexión: cortar y reintentar en la próxima sincronización
-        if (err instanceof TypeError) break;
+        // Sin conexión o pase vencido: cortar y reintentar en la próxima sincronización
+        if (err instanceof TypeError || err instanceof ErrorSesion) break;
+        // Sin permiso: ese cambio se descarta y se vuelve a lo que hay en la nube
+        if (err instanceof ErrorPermiso) {
+          await eliminarPendienteSync(op.op_id);
+          avisar(`No se guardó "${op.datos.nombre}": ${err.message}.`);
+          continue;
+        }
         // Error del servidor para este producto: reintentar más tarde, seguir con los demás
         await registrarFalloPendiente(op, err);
       }
@@ -567,7 +744,32 @@ document.getElementById("btn-cerrar-camara").addEventListener("click", cerrarCam
 const modalProducto = document.getElementById("modal-producto");
 const formProducto = document.getElementById("form-producto");
 
+// Bloquea o esconde campos del formulario según lo que puede hacer cada persona
+const CAMPOS_BASICOS = ["codigo", "btn-escanear-form", "foto-producto", "btn-quitar-foto", "nombre", "categoria", "proveedor"];
+const CAMPOS_PRECIOS = ["costo", "margen", "precio_venta", "unidades_paquete", "precio_paquete"];
+const CAMPOS_STOCK = ["stock", "stock_minimo", "vencimiento"];
+
+function aplicarPermisosFormulario(esNuevo) {
+  // Al cargar un producto nuevo se completa todo; al editar, solo lo permitido
+  const basicos = esNuevo || permisos.crear;
+  const precios = esNuevo || permisos.precios;
+  const stock = esNuevo || permisos.stock;
+  CAMPOS_BASICOS.forEach((id) => (document.getElementById(id).disabled = !basicos));
+  CAMPOS_PRECIOS.forEach((id) => (document.getElementById(id).disabled = !precios));
+  CAMPOS_STOCK.forEach((id) => (document.getElementById(id).disabled = !stock));
+
+  // Costo, % y ganancia solo a la vista de quien tiene permiso
+  const verCostos = permisos.costos;
+  document.getElementById("costo").closest(".campo").classList.toggle("oculto", !verCostos);
+  document.getElementById("margen").closest(".campo").classList.toggle("oculto", !verCostos);
+  document.getElementById("resumen-ganancia").classList.toggle("oculto", !verCostos);
+}
+
 function abrirFormularioNuevo(codigoInicial = "") {
+  if (!permisos.crear) {
+    avisar("No tenés permiso para cargar productos nuevos.");
+    return;
+  }
   formProducto.reset();
   setearPreviewFoto(null);
   document.getElementById("producto-id").value = "";
@@ -577,6 +779,7 @@ function abrirFormularioNuevo(codigoInicial = "") {
   document.getElementById("stock_minimo").value = 5;
   document.getElementById("codigo").value = codigoInicial;
   document.getElementById("btn-eliminar").classList.add("oculto");
+  aplicarPermisosFormulario(true);
   actualizarTextoGanancia();
   actualizarTextoPaquete();
   modalProducto.classList.remove("oculto");
@@ -599,7 +802,8 @@ function abrirFormularioEditar(prod) {
   document.getElementById("vencimiento").value = prod.vencimiento || "";
   document.getElementById("proveedor").value = prod.proveedor || "";
 
-  document.getElementById("btn-eliminar").classList.remove("oculto");
+  document.getElementById("btn-eliminar").classList.toggle("oculto", !permisos.borrar);
+  aplicarPermisosFormulario(false);
   actualizarTextoGanancia();
   actualizarTextoPaquete();
   modalProducto.classList.remove("oculto");
@@ -854,7 +1058,12 @@ function abrirFicha(prod) {
   } else {
     costos.innerHTML = `<p>Este producto no tiene costo cargado.</p>`;
   }
-  document.querySelector(".ficha-costos").open = false;
+  const bloqueCostos = document.querySelector(".ficha-costos");
+  bloqueCostos.open = false;
+  bloqueCostos.classList.toggle("oculto", !permisos.costos);
+
+  const puedeEditar = permisos.crear || permisos.stock || permisos.precios;
+  document.getElementById("btn-editar-ficha").classList.toggle("oculto", !puedeEditar);
 
   modalFicha.classList.remove("oculto");
 }
@@ -894,6 +1103,10 @@ function consultarCodigo(codigo) {
   cerrarFicha();
   inputBuscar.value = codigo;
   renderizarLista();
+  if (!permisos.crear) {
+    avisar(`El código ${codigo} no está registrado.`);
+    return;
+  }
   if (confirm(`El código ${codigo} no está registrado. ¿Quieres cargarlo ahora?`)) {
     abrirFormularioNuevo(codigo);
   }
@@ -936,7 +1149,8 @@ document.addEventListener("keydown", (e) => {
   const escribiendoEnCampo = el && ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName);
   const formularioAbierto = !modalProducto.classList.contains("oculto");
   const camaraAbierta = !modalCamara.classList.contains("oculto");
-  if (escribiendoEnCampo || formularioAbierto || camaraAbierta) return;
+  const panelAbierto = !document.getElementById("modal-usuarios").classList.contains("oculto");
+  if (!permisos.activo || escribiendoEnCampo || formularioAbierto || camaraAbierta || panelAbierto) return;
 
   const ahora = Date.now();
   if (ahora - ultimaTecla > 100) bufferEscaner = ""; // una persona escribe más lento que el lector
@@ -991,15 +1205,297 @@ async function recargarDatos() {
   await actualizarEstadoRed();
 }
 
-(async function init() {
-  await iniciarDB();
-  await recargarDatos();
+// ==========================================
+// 8. INGRESO, PERMISOS EN PANTALLA Y PANEL DE USUARIOS
+// ==========================================
+const pantallaLogin = document.getElementById("pantalla-login");
+const pantallaPendiente = document.getElementById("pantalla-pendiente");
+const formLogin = document.getElementById("form-login");
+const loginMensaje = document.getElementById("login-mensaje");
+const modalUsuarios = document.getElementById("modal-usuarios");
+let modoRegistro = false;
+let temporizadorAviso = null;
+
+function avisar(texto) {
+  const aviso = document.getElementById("aviso");
+  aviso.textContent = texto;
+  aviso.classList.remove("oculto");
+  clearTimeout(temporizadorAviso);
+  temporizadorAviso = setTimeout(() => aviso.classList.add("oculto"), 5000);
+}
+
+function mensajeLogin(texto, tipo = "") {
+  loginMensaje.textContent = texto;
+  loginMensaje.className = "login-mensaje " + tipo;
+}
+
+function cambiarModoLogin(registro) {
+  modoRegistro = registro;
+  document.getElementById("login-titulo").textContent = registro ? "Crear cuenta" : "Ingresar";
+  document.getElementById("campo-nombre-registro").classList.toggle("oculto", !registro);
+  document.getElementById("login-nombre").required = registro;
+  document.getElementById("login-pass").autocomplete = registro ? "new-password" : "current-password";
+  document.getElementById("btn-login").textContent = registro ? "Crear cuenta" : "Ingresar";
+  document.getElementById("btn-modo-registro").textContent = registro
+    ? "Ya tengo cuenta: Ingresar"
+    : "¿Sos nuevo? Crear cuenta";
+  mensajeLogin(registro ? "Después de crearla, el dueño tiene que aprobarla." : "");
+}
+
+function mostrarPantallaLogin(mensaje = "") {
+  pantallaPendiente.classList.add("oculto");
+  pantallaLogin.classList.remove("oculto");
+  cambiarModoLogin(false);
+  if (mensaje) mensajeLogin(mensaje, "error");
+}
+
+function mostrarPantallaPendiente() {
+  pantallaLogin.classList.add("oculto");
+  pantallaPendiente.classList.remove("oculto");
+  const nombre = perfil?.nombre ? `${perfil.nombre}, tu` : "Tu";
+  document.getElementById("pendiente-texto").textContent =
+    `${nombre} cuenta (${sesion?.user?.email || ""}) está esperando que el dueño la apruebe. ` +
+    `Cuando la apruebe, tocá "Volver a revisar".`;
+}
+
+function ocultarPantallasIngreso() {
+  pantallaLogin.classList.add("oculto");
+  pantallaPendiente.classList.add("oculto");
+}
+
+// Muestra u oculta botones generales según los permisos
+function aplicarPermisosUI() {
+  document.getElementById("btn-nuevo-producto").classList.toggle("oculto", !permisos.crear);
+  document.getElementById("btn-usuarios").classList.toggle("oculto", !permisos.dueno);
+  const nombre = perfil?.nombre || sesion?.user?.email || "";
+  document.getElementById("usuario-actual").textContent = nombre + (permisos.dueno ? " (dueño)" : "");
+}
+
+let ciclosIniciados = false;
+
+// Entra a la app si hay sesión y la cuenta está aprobada
+async function entrarALaApp() {
   if (navigator.onLine) {
-    await sincronizarTodo();
+    try {
+      await renovarSesionSiHaceFalta();
+      if (sesion) await cargarPerfil();
+    } catch (err) {
+      console.warn("No se pudo verificar la cuenta:", err.message);
+    }
   }
-  if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+  if (!sesion) {
+    mostrarPantallaLogin();
+    return;
   }
+  if (!perfil || !perfil.activo) {
+    mostrarPantallaPendiente();
+    return;
+  }
+
+  ocultarPantallasIngreso();
+  aplicarPermisosUI();
+  await recargarDatos();
+  sincronizarTodo();
+  iniciarCiclos();
+}
+
+formLogin.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!navigator.onLine) {
+    mensajeLogin("Necesitás internet para ingresar.", "error");
+    return;
+  }
+  const email = document.getElementById("login-email").value.trim().toLowerCase();
+  const clave = document.getElementById("login-pass").value;
+  const nombre = document.getElementById("login-nombre").value.trim();
+  const boton = document.getElementById("btn-login");
+  boton.disabled = true;
+  mensajeLogin("Un momento...");
+
+  try {
+    if (modoRegistro) {
+      const quedoAdentro = await registrarse(nombre, email, clave);
+      if (!quedoAdentro) {
+        cambiarModoLogin(false);
+        mensajeLogin("Cuenta creada. Revisá tu email para confirmarla y después ingresá.", "ok");
+        return;
+      }
+    } else {
+      await iniciarSesion(email, clave);
+    }
+    document.getElementById("login-pass").value = "";
+    await entrarALaApp();
+  } catch (err) {
+    mensajeLogin(err instanceof TypeError ? "No hay conexión con el servidor." : err.message, "error");
+  } finally {
+    boton.disabled = false;
+  }
+});
+
+document.getElementById("btn-modo-registro").addEventListener("click", () => cambiarModoLogin(!modoRegistro));
+
+document.getElementById("btn-revisar-aprobacion").addEventListener("click", async () => {
+  if (!navigator.onLine) {
+    avisar("Sin internet: no se puede revisar ahora.");
+    return;
+  }
+  await entrarALaApp();
+  if (!permisos.activo && sesion) avisar("Todavía no fue aprobada.");
+});
+
+// Cierra la sesión y borra los datos guardados en este dispositivo
+async function salirSinPreguntar(mensaje = "") {
+  const token = sesion?.access_token;
+  if (token && navigator.onLine) {
+    fetch(`${SUPABASE_URL}/auth/v1/logout`, {
+      method: "POST",
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` }
+    }).catch(() => {});
+  }
+  guardarSesion(null);
+  guardarPerfil(null);
+  await limpiarDatosLocales();
+  productosCache = [];
+  renderizarLista();
+  cerrarFicha();
+  modalProducto.classList.add("oculto");
+  modalUsuarios.classList.add("oculto");
+  await actualizarEstadoRed();
+  mostrarPantallaLogin(mensaje);
+}
+
+async function cerrarSesion() {
+  const pendientes = (await obtenerPendientesSync()).length;
+  if (pendientes > 0) {
+    if (!confirm(`Hay ${pendientes} cambio(s) sin subir. Si salís ahora se pierden. ¿Salir igual?`)) return;
+  } else if (!confirm("¿Cerrar sesión en este dispositivo?")) {
+    return;
+  }
+  await salirSinPreguntar();
+}
+
+document.getElementById("btn-salir").addEventListener("click", cerrarSesion);
+document.getElementById("btn-salir-pendiente").addEventListener("click", () => salirSinPreguntar());
+
+// ----- Panel de usuarios (solo dueño) -----
+const PERMISOS_EDITABLES = [
+  { campo: "puede_crear", texto: "Cargar productos nuevos y editar sus datos" },
+  { campo: "puede_stock", texto: "Actualizar stock y vencimiento" },
+  { campo: "puede_precios", texto: "Cambiar precios y packs" },
+  { campo: "puede_ver_costos", texto: "Ver costo y ganancia" },
+  { campo: "puede_borrar", texto: "Borrar productos" }
+];
+
+async function cargarUsuarios() {
+  const lista = document.getElementById("lista-usuarios");
+  lista.innerHTML = `<p class="ayuda-panel">Cargando...</p>`;
+  try {
+    const resp = await fetch(`${SUPABASE_URL}/rest/v1/perfiles?select=*&order=creado_en.asc`, {
+      headers: headersSupabase()
+    });
+    if (!resp.ok) await lanzarErrorRespuesta(resp, "Error cargando usuarios");
+    renderizarUsuarios(await resp.json());
+  } catch (err) {
+    lista.innerHTML = `<p class="ayuda-panel">No se pudieron cargar los usuarios. ${
+      err instanceof TypeError ? "Revisá la conexión." : esc(err.message)
+    }</p>`;
+  }
+}
+
+function renderizarUsuarios(usuarios) {
+  const lista = document.getElementById("lista-usuarios");
+  lista.innerHTML = "";
+
+  // Primero los pendientes, después el resto
+  usuarios.sort((a, b) => Number(a.activo) - Number(b.activo));
+
+  usuarios.forEach((u) => {
+    const card = document.createElement("div");
+    const esDueno = u.rol === "dueno";
+    card.className = "usuario-card" + (u.activo ? "" : " inactivo");
+
+    const estado = esDueno
+      ? `<span class="estado-usuario dueno">Dueño</span>`
+      : u.activo
+        ? `<span class="estado-usuario activo">Activo</span>`
+        : `<span class="estado-usuario pendiente">Sin acceso</span>`;
+
+    let html = `
+      <div class="usuario-cabecera">
+        <div>
+          <div class="usuario-nombre">${esc(u.nombre || "Sin nombre")}</div>
+          <div class="usuario-email">${esc(u.email || "")}</div>
+        </div>
+        ${estado}
+      </div>`;
+
+    if (esDueno) {
+      html += `<p class="ayuda-panel">Acceso total.</p>`;
+    } else {
+      html += `
+        <label class="permiso-fila principal">
+          <span>Puede entrar a la app</span>
+          <input type="checkbox" data-campo="activo" ${u.activo ? "checked" : ""}>
+        </label>`;
+      PERMISOS_EDITABLES.forEach((p) => {
+        html += `
+        <label class="permiso-fila">
+          <span>${p.texto}</span>
+          <input type="checkbox" data-campo="${p.campo}" ${u[p.campo] ? "checked" : ""}>
+        </label>`;
+      });
+      html += `<p class="ayuda-panel" style="margin:6px 0 0">Consultar precios: siempre permitido.</p>`;
+    }
+    card.innerHTML = html;
+
+    card.querySelectorAll('input[type="checkbox"]').forEach((check) => {
+      check.addEventListener("change", async () => {
+        const campo = check.dataset.campo;
+        const valor = check.checked;
+        check.disabled = true;
+        try {
+          const resp = await fetch(`${SUPABASE_URL}/rest/v1/perfiles?id=eq.${encodeURIComponent(u.id)}`, {
+            method: "PATCH",
+            headers: headersSupabase({ "Content-Type": "application/json", Prefer: "return=representation" }),
+            body: JSON.stringify({ [campo]: valor })
+          });
+          if (!resp.ok) await lanzarErrorRespuesta(resp, "Error guardando permiso");
+          const filas = await resp.json();
+          if (filas.length === 0) throw new Error("No se guardó el cambio");
+          u[campo] = valor;
+          if (campo === "activo") {
+            card.classList.toggle("inactivo", !valor);
+            card.querySelector(".estado-usuario").outerHTML = valor
+              ? `<span class="estado-usuario activo">Activo</span>`
+              : `<span class="estado-usuario pendiente">Sin acceso</span>`;
+          }
+          avisar(`Guardado: ${u.nombre || u.email}`);
+        } catch (err) {
+          check.checked = !valor; // volver atrás si no se pudo guardar
+          avisar(err instanceof TypeError ? "Sin conexión: no se guardó el cambio." : err.message);
+        } finally {
+          check.disabled = false;
+        }
+      });
+    });
+
+    lista.appendChild(card);
+  });
+}
+
+document.getElementById("btn-usuarios").addEventListener("click", () => {
+  if (!permisos.dueno) return;
+  modalUsuarios.classList.remove("oculto");
+  cargarUsuarios();
+});
+document.getElementById("btn-cerrar-usuarios").addEventListener("click", () => modalUsuarios.classList.add("oculto"));
+
+// ==========================================
+// 9. ARRANQUE
+// ==========================================
+function iniciarCiclos() {
+  if (ciclosIniciados) return;
+  ciclosIniciados = true;
 
   // Revisar cambios cada 5 segundos si hay internet y no está editando un formulario
   setInterval(async () => {
@@ -1022,4 +1518,21 @@ async function recargarDatos() {
       await sincronizarTodo();
     }
   });
+}
+
+(async function init() {
+  await iniciarDB();
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+
+  // Recuperar la sesión guardada en este dispositivo (así no hay que ingresar cada vez)
+  guardarSesion(leerJSONGuardado(CLAVE_SESION));
+  guardarPerfil(leerJSONGuardado(CLAVE_PERFIL));
+
+  if (!sesion) {
+    mostrarPantallaLogin();
+    return;
+  }
+  await entrarALaApp();
 })();

@@ -404,3 +404,112 @@ body {
   padding: 8px 0;
 }
 .ficha-costos p { margin: 4px 0; }
+/* ===== Ingreso, cuenta pendiente ===== */
+.pantalla-completa {
+  position: fixed;
+  inset: 0;
+  background: var(--fondo);
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow-y: auto;
+}
+.login-caja {
+  background: white;
+  width: 100%;
+  max-width: 380px;
+  border-radius: 16px;
+  padding: 24px 20px;
+  border: 1px solid var(--borde);
+  text-align: center;
+}
+.login-caja form { text-align: left; margin-top: 8px; }
+.login-caja h1, .login-caja h2 { font-size: 1.3rem; margin-bottom: 6px; }
+.login-logo { width: 110px; height: 110px; object-fit: contain; margin-bottom: 6px; }
+.icono-grande { font-size: 3rem; margin-bottom: 8px; }
+.login-mensaje { font-size: 0.9rem; color: var(--gris); margin-bottom: 10px; }
+.login-mensaje.error { color: var(--peligro); font-weight: 600; }
+.login-mensaje.ok { color: var(--exito); font-weight: 600; }
+.login-caja .btn-grande { width: 100%; margin-top: 6px; }
+.btn-link {
+  background: none;
+  border: none;
+  color: var(--primario);
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin-top: 14px;
+  cursor: pointer;
+  padding: 6px;
+}
+
+/* ===== Barra superior: botones de usuario ===== */
+.topbar { gap: 10px; }
+.estado-red { flex-wrap: wrap; justify-content: flex-end; }
+.btn-topbar {
+  background: #334155;
+  color: white;
+  border: none;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ===== Aviso flotante ===== */
+.aviso {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  background: #1e293b;
+  color: white;
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  z-index: 300;
+  max-width: 92vw;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+}
+
+/* ===== Campos bloqueados por permisos ===== */
+.campo input:disabled, .campo select:disabled {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+/* ===== Panel de usuarios ===== */
+.ayuda-panel { font-size: 0.85rem; color: var(--gris); margin-bottom: 12px; }
+.usuario-card {
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 10px;
+}
+.usuario-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.usuario-nombre { font-weight: 700; }
+.usuario-email { font-size: 0.8rem; color: var(--gris); word-break: break-all; }
+.estado-usuario { font-size: 0.75rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+.estado-usuario.dueno { background: #dbeafe; color: #1e40af; }
+.estado-usuario.activo { background: #dcfce7; color: #166534; }
+.estado-usuario.pendiente { background: #fef3c7; color: #92400e; }
+.permiso-fila {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid #f1f5f9;
+  font-size: 0.9rem;
+  gap: 10px;
+}
+.permiso-fila.principal { font-weight: 700; }
+.permiso-fila input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--primario); flex-shrink: 0; }
+.usuario-card.inactivo .permiso-fila:not(.principal) { opacity: 0.45; }

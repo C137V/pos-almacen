@@ -14,17 +14,58 @@
 </head>
 <body>
 
+  <!-- Pantalla de ingreso / creación de cuenta -->
+  <div id="pantalla-login" class="pantalla-completa oculto">
+    <div class="login-caja">
+      <img src="./icons/icon-192.png" class="login-logo" alt="Almacén Khali">
+      <h1 id="login-titulo">Ingresar</h1>
+      <p id="login-mensaje" class="login-mensaje"></p>
+      <form id="form-login">
+        <div class="campo oculto" id="campo-nombre-registro">
+          <label for="login-nombre">Tu nombre</label>
+          <input type="text" id="login-nombre" autocomplete="name" placeholder="Ej: Martina">
+        </div>
+        <div class="campo">
+          <label for="login-email">Email</label>
+          <input type="email" id="login-email" required autocomplete="email">
+        </div>
+        <div class="campo">
+          <label for="login-pass">Contraseña</label>
+          <input type="password" id="login-pass" required minlength="6" autocomplete="current-password">
+        </div>
+        <button type="submit" id="btn-login" class="btn-primario btn-grande">Ingresar</button>
+      </form>
+      <button type="button" id="btn-modo-registro" class="btn-link">¿Sos nuevo? Crear cuenta</button>
+    </div>
+  </div>
+
+  <!-- Pantalla de cuenta pendiente de aprobación -->
+  <div id="pantalla-pendiente" class="pantalla-completa oculto">
+    <div class="login-caja">
+      <div class="icono-grande">⏳</div>
+      <h2>Cuenta pendiente de aprobación</h2>
+      <p class="login-mensaje" id="pendiente-texto">El dueño tiene que aprobar tu cuenta antes de que puedas usar la app.</p>
+      <button type="button" id="btn-revisar-aprobacion" class="btn-primario btn-grande">Volver a revisar</button>
+      <button type="button" id="btn-salir-pendiente" class="btn-link">Salir</button>
+    </div>
+  </div>
+
   <!-- Barra superior con estado de conexión -->
   <header class="topbar">
     <div>
       <h1>Gestión de Productos</h1>
-      <span id="contador-productos" class="subtexto">0 productos cargados</span>
+      <span class="subtexto"><span id="contador-productos">0 productos cargados</span> · <span id="usuario-actual"></span></span>
     </div>
     <div class="estado-red">
       <span id="badge-red" class="badge online">● Online</span>
       <span id="badge-pendientes" class="badge pendiente oculto">0 sin subir</span>
+      <button type="button" id="btn-usuarios" class="btn-topbar oculto" title="Usuarios y permisos">👥</button>
+      <button type="button" id="btn-salir" class="btn-topbar" title="Cerrar sesión">Salir</button>
     </div>
   </header>
+
+  <!-- Aviso flotante -->
+  <div id="aviso" class="aviso oculto"></div>
 
   <main class="contenedor">
 
@@ -206,6 +247,21 @@
         <div class="botones-form">
           <button type="button" id="btn-editar-ficha" class="btn-secundario btn-grande">✏️ Editar producto</button>
         </div>
+      </div>
+    </div>
+
+    <!-- Panel del dueño: usuarios y permisos -->
+    <div id="modal-usuarios" class="modal oculto">
+      <div class="modal-contenido">
+        <div class="modal-header">
+          <h2>Usuarios y permisos</h2>
+          <button type="button" id="btn-cerrar-usuarios" class="btn-cerrar">✕</button>
+        </div>
+        <p class="ayuda-panel">
+          Cada empleado se crea su cuenta desde la pantalla de ingreso ("Crear cuenta").
+          Acá lo aprobás y elegís qué puede hacer. Los cambios le llegan en unos segundos.
+        </p>
+        <div id="lista-usuarios"></div>
       </div>
     </div>
 
