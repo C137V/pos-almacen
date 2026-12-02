@@ -131,7 +131,7 @@ function renderizarCaja() {
     ${permisos.dueno ? `<div class="en-caja">💵 En caja: <strong>${fmt(r.esperado)}</strong> · Ventas: ${fmt(r.ventas)}</div>` : ""}`;
 
   const infoFiados = (typeof fiadosDatos === "undefined" ? [] : fiadosDatos.movs)
-    .filter((f) => (f.tipo === "cargo" || f.tipo === "cancelado") && f.fecha >= t.abierto_en)
+    .filter((f) => f.tipo === "cancelado" && f.fecha >= t.abierto_en) // anotar un fiado no es movimiento de caja
     .map((f) => ({ ...f, _fiado: true }));
   const lista = [...movimientosDelTurno(t.id), ...infoFiados].sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
   document.getElementById("caja-contador").textContent = `${lista.length} movimiento${lista.length === 1 ? "" : "s"}`;
@@ -600,8 +600,9 @@ document.getElementById("btn-cerrar-turno").addEventListener("click", () => {
 });
 
 async function confirmarCierre() {
-  const contado = redondear(parseFloat(document.getElementById("cierre-contado").value));
-  if (!(contado >= 0) || document.getElementById("cierre-contado").value === "") {
+  const input = document.getElementById("cierre-contado");
+  const contado = redondear(parseFloat(input.value));
+  if (!(contado >= 0) || input.value === "") {
     avisar("Escribí cuánto efectivo contaste.");
     return;
   }
@@ -610,6 +611,30 @@ async function confirmarCierre() {
   const diferencia = redondear(contado - r.esperado);
   modalCierre.classList.add("oculto");
 
+  // 1) Mostrar el resultado ANTES de cerrar: se puede volver a contar
+  const resultado = diferencia === 0 ? "✅ Cuadra perfecto" : diferencia > 0 ? `⚠️ Sobran ${fmt(diferencia)}` : `❌ Faltan ${fmt(-diferencia)}`;
+  let texto = `Debía haber: ${fmt(r.esperado)}\nContado: ${fmt(contado)}\n\n`;
+  texto += Object.values(r.porMedio).map((m) => `${m.nombre}: ${fmt(m.bruto)} (${m.cantidad})`).join("\n") || "Sin ventas";
+  if (r.egresosCaja) texto += `\nEgresos de caja: −${fmt(r.egresosCaja)}`;
+  if (r.egresosMise) texto += `\nEgresos del MISE: −${fmt(r.egresosMise)}`;
+  if (permisos.dueno && r.descuentos) texto += `\nDescuentos de tarjetas: −${fmt(r.descuentos)}`;
+  if (diferencia !== 0) texto += `\n\n¿Querés contar de nuevo antes de cerrar?`;
+
+  const confirmar = await dialogo({
+    icono: "🔒",
+    titulo: resultado,
+    texto,
+    textoSi: "Confirmar cierre",
+    textoNo: "🔁 Volver a contar"
+  });
+  if (!confirmar) {
+    // Volver a la ventana del conteo, con lo que se había escrito marcado para corregir
+    modalCierre.classList.remove("oculto");
+    setTimeout(() => { input.focus(); input.select(); }, 30);
+    return;
+  }
+
+  // 2) Recién ahora se cierra el turno
   const cerrado = {
     ...t,
     estado: "cerrado",
@@ -632,17 +657,10 @@ async function confirmarCierre() {
   renderizarCaja();
   if (navigator.onLine) sincronizarTodo();
 
-  const resultado = diferencia === 0 ? "✅ Cuadra perfecto" : diferencia > 0 ? `⚠️ Sobran ${fmt(diferencia)}` : `❌ Faltan ${fmt(-diferencia)}`;
-  let texto = `Debía haber: ${fmt(r.esperado)}\nContado: ${fmt(contado)}\n\n`;
-  texto += Object.values(r.porMedio).map((m) => `${m.nombre}: ${fmt(m.bruto)} (${m.cantidad})`).join("\n") || "Sin ventas";
-  if (r.egresosCaja) texto += `\nEgresos de caja: −${fmt(r.egresosCaja)}`;
-  if (r.egresosMise) texto += `\nEgresos del MISE: −${fmt(r.egresosMise)}`;
-  if (permisos.dueno && r.descuentos) texto += `\nDescuentos de tarjetas: −${fmt(r.descuentos)}`;
-
   const seguir = await dialogo({
-    icono: "🔒",
-    titulo: resultado,
-    texto: texto + `\n\n¿Abrir el siguiente turno con ${fmt(contado)}?`,
+    icono: "✅",
+    titulo: "Turno cerrado",
+    texto: `${resultado}\n\n¿Abrir el siguiente turno con ${fmt(contado)}?`,
     textoSi: "Abrir siguiente turno",
     textoNo: "Dejar la caja cerrada"
   });
