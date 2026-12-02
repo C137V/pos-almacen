@@ -116,12 +116,29 @@
     <button type="button" class="pestana activa" data-vista="productos">📦 Productos</button>
     <button type="button" class="pestana" data-vista="proveedores">🚚 Proveedores</button>
     <button type="button" class="pestana" data-vista="pedidos">📝 Pedidos</button>
+    <button type="button" class="pestana" data-vista="panel">📊 Panel</button>
   </nav>
 
   <main class="contenedor">
 
     <!-- ===== VISTA CAJA ===== -->
     <section id="vista-caja" class="oculto">
+     <div class="caja-layout">
+
+      <!-- Fiados (a la izquierda en pantallas grandes) -->
+      <aside class="panel-lateral panel-fiados">
+        <div class="lateral-cabecera">
+          <div>
+            <strong>📒 Fiados pendientes</strong>
+            <span id="resumen-fiados" class="item-sub"></span>
+          </div>
+          <button type="button" id="btn-nuevo-fiado" class="btn-mini ambar">+ Fiado</button>
+        </div>
+        <input type="text" id="buscar-fiado" class="buscar-lateral" placeholder="Buscar cliente...">
+        <div id="lista-fiados" class="lista-lateral"></div>
+      </aside>
+
+      <div class="caja-centro">
       <div id="caja-estado" class="caja-estado"></div>
 
       <!-- Caja cerrada -->
@@ -154,7 +171,117 @@
           <div id="caja-movimientos"></div>
         </div>
       </div>
+      </div>
+
+      <!-- Notas del mostrador (a la derecha en pantallas grandes) -->
+      <aside class="panel-lateral panel-notas">
+        <div class="lateral-cabecera">
+          <div>
+            <strong>📌 Notas / Precios</strong>
+            <span class="item-sub">Avisos del mostrador</span>
+          </div>
+          <button type="button" id="btn-nueva-nota" class="btn-mini celeste">+ Nota</button>
+        </div>
+        <div id="lista-notas" class="lista-lateral"></div>
+      </aside>
+     </div>
     </section>
+
+    <!-- Anotar fiado -->
+    <div id="modal-fiado" class="modal oculto">
+      <div class="modal-contenido">
+        <div class="modal-header cabecera-fiado">
+          <h2 id="titulo-fiado">📒 Anotar fiado</h2>
+          <button type="button" class="btn-cerrar" data-cerrar="modal-fiado">✕</button>
+        </div>
+        <div class="campo">
+          <label for="fiado-cliente">Cliente</label>
+          <input type="text" id="fiado-cliente" list="lista-clientes" placeholder="Ej: Juan" autocomplete="off">
+          <datalist id="lista-clientes"></datalist>
+          <small class="ayuda-panel">Si ya tiene cuenta, se le suma.</small>
+        </div>
+        <div class="campo">
+          <label for="fiado-monto">Monto ($)</label>
+          <div class="input-con-boton">
+            <input type="number" id="fiado-monto" class="input-monto" min="0" step="any" inputmode="decimal" placeholder="0">
+            <button type="button" class="btn-calc" data-calc="fiado-monto">🧮</button>
+          </div>
+        </div>
+        <div class="campo">
+          <label for="fiado-detalle">¿Qué llevó? (opcional)</label>
+          <input type="text" id="fiado-detalle" placeholder="Ej: pan, leche y fiambre">
+        </div>
+        <button type="button" id="btn-guardar-fiado" class="btn-caja-guardar fiado">ANOTAR EN LA CUENTA (Enter ⏎)</button>
+      </div>
+    </div>
+
+    <!-- Cuenta de un cliente: historial y cobro -->
+    <div id="modal-cuenta" class="modal oculto">
+      <div class="modal-contenido">
+        <div class="modal-header cabecera-cuenta">
+          <div>
+            <h2 id="cuenta-nombre"></h2>
+            <span id="cuenta-desde" class="item-sub"></span>
+          </div>
+          <button type="button" class="btn-cerrar" data-cerrar="modal-cuenta">✕</button>
+        </div>
+        <div class="saldo-cuenta">
+          <span>Debe:</span>
+          <strong id="cuenta-saldo"></strong>
+        </div>
+        <div class="subtitulo">Movimientos</div>
+        <div id="cuenta-historial" class="historial-cuenta"></div>
+        <button type="button" id="btn-sumar-cuenta" class="btn-secundario btn-ancho">➕ Sumar a esta cuenta</button>
+
+        <div class="bloque-cobro">
+          <strong>Cobrar (entra a la caja)</strong>
+          <div class="fila-doble">
+            <div class="campo">
+              <label for="cobro-monto">Monto que paga</label>
+              <input type="number" id="cobro-monto" min="0" step="any" inputmode="decimal">
+            </div>
+            <div class="campo" id="campo-cobro-paga">
+              <label for="cobro-paga-con">Paga con (efectivo)</label>
+              <input type="number" id="cobro-paga-con" min="0" step="any" inputmode="decimal" placeholder="Vacío = justo">
+            </div>
+          </div>
+          <div id="cobro-medios" class="medios"></div>
+          <div class="vuelto">Vuelto: <strong id="cobro-vuelto">$0 (justo)</strong></div>
+          <button type="button" id="btn-cobrar-fiado" class="btn-caja-guardar venta">✅ COBRAR</button>
+        </div>
+        <button type="button" id="btn-borrar-cuenta" class="btn-link peligro oculto">🗑️ Borrar la cuenta sin cobrar</button>
+      </div>
+    </div>
+
+    <!-- Nota del mostrador -->
+    <div id="modal-nota" class="modal oculto">
+      <div class="modal-contenido">
+        <div class="modal-header cabecera-nota">
+          <h2 id="titulo-nota">📌 Nueva nota</h2>
+          <button type="button" class="btn-cerrar" data-cerrar="modal-nota">✕</button>
+        </div>
+        <div class="campo">
+          <label for="nota-texto">Texto de la nota</label>
+          <textarea id="nota-texto" rows="2" placeholder="Ej: Gas brasilero pago para Bruno"></textarea>
+        </div>
+        <div class="campo">
+          <label for="nota-destacado">Precio o dato destacado (opcional)</label>
+          <input type="text" id="nota-destacado" placeholder="Ej: $ 1.290  ó  YA PAGÓ">
+        </div>
+        <div class="campo">
+          <label>Color</label>
+          <div class="colores-nota" id="colores-nota">
+            <button type="button" data-color="amarillo" class="amarillo">🟨 Amarillo</button>
+            <button type="button" data-color="verde" class="verde">🟩 Verde (pagó)</button>
+            <button type="button" data-color="celeste" class="celeste">🟦 Celeste</button>
+          </div>
+        </div>
+        <div class="botones-form">
+          <button type="button" id="btn-borrar-nota" class="btn-peligro oculto">🗑️ Borrar</button>
+          <button type="button" id="btn-guardar-nota" class="btn-primario btn-grande">Guardar nota</button>
+        </div>
+      </div>
+    </div>
 
     <!-- Venta -->
     <div id="modal-venta" class="modal oculto">
@@ -183,6 +310,10 @@
             <button type="button" data-billete="2000">$2000</button>
           </div>
           <div class="vuelto">Vuelto: <strong id="venta-vuelto">$0 (justo)</strong></div>
+        </div>
+        <div class="paso oculto" id="paso-fiado-cliente">
+          <label for="venta-cliente">3. ¿A quién se le fía?</label>
+          <input type="text" id="venta-cliente" list="lista-clientes" placeholder="Nombre del cliente" autocomplete="off">
         </div>
         <div class="paso oculto" id="paso-descuentos">
           <div id="venta-descuentos" class="descuentos-tarjeta"></div>
@@ -305,6 +436,22 @@
         <button type="button" id="btn-guardar-config" class="btn-primario btn-grande">Guardar configuración</button>
       </div>
     </div>
+
+    <!-- ===== VISTA PANEL (dueño) ===== -->
+    <section id="vista-panel" class="oculto">
+      <div class="panel-barra">
+        <div>
+          <strong>📊 Panel del almacén</strong>
+          <span id="panel-fecha-texto" class="item-sub"></span>
+        </div>
+        <div class="panel-controles">
+          <input type="date" id="panel-fecha">
+          <button type="button" id="btn-panel-hoy" class="btn-mini ambar">Hoy</button>
+          <button type="button" id="btn-panel-actualizar" class="btn-mini">🔄 Actualizar</button>
+        </div>
+      </div>
+      <div id="panel-contenido"></div>
+    </section>
 
     <!-- ===== VISTA PROVEEDORES ===== -->
     <section id="vista-proveedores" class="oculto">
@@ -665,5 +812,7 @@
   <script src="excel.js"></script>
   <script src="pin.js"></script>
   <script src="caja.js"></script>
+  <script src="fiados.js"></script>
+  <script src="panel.js"></script>
 </body>
 </html>

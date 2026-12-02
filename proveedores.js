@@ -52,7 +52,8 @@ function actualizarPestanas() {
     caja: !!permisos.caja,
     productos: true,
     proveedores: puedeVerProveedores(),
-    pedidos: !!permisos.pedidos
+    pedidos: !!permisos.pedidos,
+    panel: !!permisos.dueno
   };
   Object.entries(ver).forEach(([v, si]) => nav.querySelector(`[data-vista="${v}"]`).classList.toggle("oculto", !si));
   nav.classList.toggle("oculto", Object.values(ver).filter(Boolean).length < 2);
@@ -70,7 +71,7 @@ function actualizarPestanas() {
 
 function cambiarVista(vista) {
   vistaActual = vista;
-  ["caja", "proveedores", "pedidos"].forEach((v) => {
+  ["caja", "proveedores", "pedidos", "panel"].forEach((v) => {
     document.body.classList.toggle(`vista-${v}`, vista === v);
     document.getElementById(`vista-${v}`).classList.toggle("oculto", vista !== v);
   });
@@ -78,6 +79,7 @@ function cambiarVista(vista) {
   if (vista === "caja") renderizarCaja();
   if (vista === "proveedores") renderizarProveedores();
   if (vista === "pedidos") renderizarPedidos();
+  if (vista === "panel") cargarPanel();
 }
 
 document.querySelectorAll(".pestana").forEach((b) =>

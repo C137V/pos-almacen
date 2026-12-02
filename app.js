@@ -632,7 +632,10 @@ async function sincronizarTodo() {
     try {
       await descargarProveedores();
       if (permisos.pedidos) await sincronizarPedidos();
-      if (permisos.caja) await sincronizarCaja();
+      if (permisos.caja) {
+        await sincronizarCaja();
+        await sincronizarFiados();
+      }
     } catch (err) {
       if (err instanceof TypeError) throw err;
       console.warn("Proveedores/pedidos:", err.message);
@@ -1681,6 +1684,7 @@ async function salirSinPreguntar(mensaje = "") {
     return;
   }
   limpiarCaja();
+  limpiarFiados();
   guardarSesion(null);
   guardarPerfil(null);
   limpiarProveedoresYPedidos();

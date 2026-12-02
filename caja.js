@@ -33,7 +33,8 @@ function limpiarCaja() {
 }
 
 function contarPendientesCaja() {
-  return caja.movimientos.filter((m) => m._pendiente).length + caja.turnosPendientes.length;
+  return caja.movimientos.filter((m) => m._pendiente && !m.anulado).length + caja.turnosPendientes.length +
+    (typeof contarPendientesFiados === "function" ? contarPendientesFiados() : 0);
 }
 
 const redondear = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -98,6 +99,10 @@ function resumenTurno(turno) {
 // PANTALLA PRINCIPAL DE LA CAJA
 // ==========================================
 function renderizarCaja() {
+  if (typeof renderizarFiados === "function") {
+    renderizarFiados();
+    renderizarNotas();
+  }
   const abierta = !!caja.turno;
   document.getElementById("caja-cerrada").classList.toggle("oculto", abierta);
   document.getElementById("caja-abierta").classList.toggle("oculto", !abierta);
@@ -204,16 +209,22 @@ function abrirVenta() {
   document.getElementById("venta-monto").value = "";
   document.getElementById("venta-paga-con").value = "";
   document.getElementById("venta-detalle").value = "";
+  document.getElementById("venta-cliente").value = "";
   document.getElementById("venta-categoria").value = "Venta Mostrador";
   seleccionarMedioVenta("efectivo");
   modalVenta.classList.remove("oculto");
   irPasoVenta(1);
 }
 
+// Medios de la venta: los de la configuración + "Fiado" (se anota en la cuenta del cliente)
+function mediosDeVenta() {
+  return [...caja.config.medios, { id: "fiado", nombre: "📒 Fiado", descuentos: [] }];
+}
+
 function dibujarMediosVenta() {
   const cont = document.getElementById("venta-medios");
   cont.innerHTML = "";
-  caja.config.medios.forEach((m) => {
+  mediosDeVenta().forEach((m) => {
     const b = document.createElement("button");
     b.type = "button";
     b.textContent = m.nombre.replace("Tarjeta ", "");
@@ -231,6 +242,7 @@ function seleccionarMedioVenta(id) {
   dibujarMediosVenta();
   const efectivo = id === "efectivo";
   document.getElementById("paso-efectivo").classList.toggle("oculto", !efectivo);
+  document.getElementById("paso-fiado-cliente").classList.toggle("oculto", id !== "fiado");
   actualizarVuelto();
   actualizarDescuentosVenta();
 }
@@ -243,6 +255,8 @@ function irPasoVenta(n) {
   if (n === 1) setTimeout(() => document.getElementById("venta-monto").focus(), 30);
   if (n === 2) document.activeElement?.blur();
   if (n === 3) setTimeout(() => document.getElementById("venta-paga-con").focus(), 30);
+  document.getElementById("paso-fiado-cliente").classList.toggle("activo", n === 4);
+  if (n === 4) setTimeout(() => document.getElementById("venta-cliente").focus(), 30);
 }
 
 function montoVenta() {
@@ -291,6 +305,18 @@ function guardarVenta() {
   if (!(monto > 0)) {
     avisar("Poné el monto de la venta.");
     irPasoVenta(1);
+    return;
+  }
+  // Fiado: no entra plata a la caja, se anota en la cuenta del cliente
+  if (ventaMedio === "fiado") {
+    const cliente = document.getElementById("venta-cliente").value.trim();
+    if (!cliente) {
+      avisar("Escribí a quién se le fía.");
+      irPasoVenta(4);
+      return;
+    }
+    anotarFiado(cliente, monto, document.getElementById("venta-detalle").value.trim());
+    modalVenta.classList.add("oculto");
     return;
   }
   let pagaCon = null, vuelto = null;
@@ -420,6 +446,7 @@ function registrarMovimiento(datos) {
   guardarCaja();
   renderizarCaja();
   if (navigator.onLine) sincronizarTodo();
+  return m;
 }
 
 // Marca como anulado el movimiento que está guardado ahora (la lista se renueva al sincronizar)
@@ -439,15 +466,17 @@ async function anularMovimiento(m) {
   const ok = await dialogo({
     icono: "⚠️",
     titulo: "¿Anular este movimiento?",
-    texto: `${m.tipo === "ingreso" ? "Ingreso" : "Egreso"} de ${fmt(m.monto)} (${m.categoria}). Queda registrado como anulado.`,
+    texto: `${m.tipo === "ingreso" ? "Ingreso" : "Egreso"} de ${fmt(m.monto)} (${m.categoria}). Se ve tachado hasta que se cierre el turno; después se borra.` +
+      (m.categoria === "Cobro de Fiado" ? "\nLa deuda vuelve a la cuenta del cliente." : ""),
     textoSi: "Anular",
     peligro: true
   });
   if (!ok) return;
   const actual = caja.movimientos.find((x) => x.id === m.id);
   if (actual?._pendiente) {
-    // Todavía no se subió: se marca acá y sube ya anulado
+    // Todavía no se subió: queda tachado acá y nunca se sube
     marcarAnuladoLocal(m.id);
+    if (m.categoria === "Cobro de Fiado") await deshacerPagoDeFiado(m.id);
     return;
   }
   try {
@@ -460,7 +489,8 @@ async function anularMovimiento(m) {
     const filas = await resp.json();
     if (!filas.length) throw new ErrorPermiso("Solo el dueño puede anular");
     marcarAnuladoLocal(m.id);
-    avisar("Movimiento anulado.");
+    if (m.categoria === "Cobro de Fiado") await deshacerPagoDeFiado(m.id);
+    avisar(m.categoria === "Cobro de Fiado" ? "Cobro anulado: la deuda vuelve a la cuenta." : "Movimiento anulado.");
   } catch (err) {
     dialogo({ icono: "❌", titulo: "No se pudo anular", texto: err instanceof TypeError ? "Sin conexión a internet." : err.message, soloAceptar: true });
   }
@@ -505,7 +535,7 @@ async function confirmarCierre() {
   caja.ultimoCierre = { contado, cerrado_en: cerrado.cerrado_en, cerrado_por_nombre: cerrado.cerrado_por_nombre };
   caja.turno = null;
   // Los movimientos ya subidos de ese turno no hace falta guardarlos más en el dispositivo
-  caja.movimientos = caja.movimientos.filter((m) => m._pendiente || m.turno_id !== t.id);
+  caja.movimientos = caja.movimientos.filter((m) => (m._pendiente && !m.anulado) || m.turno_id !== t.id);
   guardarCaja();
   renderizarCaja();
   if (navigator.onLine) sincronizarTodo();
@@ -753,7 +783,7 @@ async function sincronizarCaja() {
   guardarCaja();
 
   // 2) Subir movimientos (los de la persona que está usando la app)
-  const mios = caja.movimientos.filter((m) => m._pendiente && m.usuario_id === sesion.user.id);
+  const mios = caja.movimientos.filter((m) => m._pendiente && !m.anulado && m.usuario_id === sesion.user.id);
   if (mios.length) {
     const resp = await fetch(`${SUPABASE_URL}/rest/v1/movimientos?on_conflict=id`, {
       method: "POST",
@@ -840,7 +870,7 @@ document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") { e.preventDefault(); modalVenta.classList.add("oculto"); return; }
     if (pasoVenta === 2 && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
       e.preventDefault();
-      const ids = caja.config.medios.map((m) => m.id);
+      const ids = mediosDeVenta().map((m) => m.id);
       const i = ids.indexOf(ventaMedio);
       const sig = e.key === "ArrowRight" || e.key === "ArrowDown" ? (i + 1) % ids.length : (i - 1 + ids.length) % ids.length;
       seleccionarMedioVenta(ids[sig]);
@@ -848,13 +878,14 @@ document.addEventListener("keydown", (e) => {
     }
     if (e.key === "Enter") {
       const en = document.activeElement?.id;
-      if (en === "venta-detalle" || en === "venta-categoria" || pasoVenta === 3) { e.preventDefault(); guardarVenta(); return; }
+      if (en === "venta-detalle" || en === "venta-categoria" || en === "venta-cliente" || pasoVenta === 3) { e.preventDefault(); guardarVenta(); return; }
       e.preventDefault();
       if (pasoVenta === 1) {
         if (!(montoVenta() > 0)) { avisar("Poné el monto primero."); return; }
         irPasoVenta(2);
       } else if (pasoVenta === 2) {
         if (ventaMedio === "efectivo") irPasoVenta(3);
+        else if (ventaMedio === "fiado") irPasoVenta(4);
         else guardarVenta();
       }
     }
