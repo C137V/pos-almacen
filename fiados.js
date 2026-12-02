@@ -40,6 +40,7 @@ function movsDeCliente(id) {
 }
 
 function saldoCliente(id) {
+  // "pago" y "cancelado" bajan la deuda; "cargo" la sube
   return redondear(movsDeCliente(id).reduce((s, m) => s + (m.tipo === "cargo" ? Number(m.monto) : -Number(m.monto)), 0));
 }
 
@@ -172,7 +173,7 @@ function abrirCuenta(id) {
   document.getElementById("cuenta-historial").innerHTML = hist.length
     ? hist.map((m) => `
         <div class="linea-cuenta ${m.tipo}">
-          <span>${esc(fechaHora(m.fecha))} · ${esc(m.usuario_nombre)}${m.detalle ? " · " + esc(m.detalle) : ""}</span>
+          <span>${esc(fechaHora(m.fecha))} · ${esc(m.usuario_nombre)}${m.tipo === "cancelado" ? " · ✖ CANCELADA SIN COBRAR" : ""}${m.detalle ? " · " + esc(m.detalle) : ""}</span>
           <strong>${m.tipo === "cargo" ? "+" : "−"}${fmt(m.monto)}</strong>
         </div>`).join("")
     : `<p class="ayuda-panel">Sin movimientos.</p>`;
@@ -181,7 +182,7 @@ function abrirCuenta(id) {
   document.getElementById("cobro-paga-con").value = "";
   seleccionarMedioCobro("efectivo");
   document.querySelector("#modal-cuenta .bloque-cobro").classList.toggle("oculto", saldo <= 0.005);
-  document.getElementById("btn-borrar-cuenta").classList.toggle("oculto", !permisos.dueno);
+  document.getElementById("btn-borrar-cuenta").classList.toggle("oculto", saldo <= 0.005);
   modalCuenta.classList.remove("oculto");
 }
 
@@ -221,6 +222,39 @@ document.getElementById("btn-sumar-cuenta").addEventListener("click", () => {
   abrirNuevoFiado(c.nombre);
 });
 
+// Registra un cobro de fiado: entra a la caja como "Cobro de Fiado" y baja la deuda.
+// La usan la ventana de la cuenta y la venta con "Sumar un fiado".
+function cobrarFiadoEnCaja({ cliente, monto, medio, pagaCon = null, vuelto = null }) {
+  const { detalle, descuento, neto } = calcularDescuentos(monto, medio);
+  const mov = registrarMovimiento({
+    tipo: "ingreso",
+    categoria: "Cobro de Fiado",
+    medio,
+    monto,
+    descuento,
+    neto,
+    descuentos: detalle,
+    paga_con: pagaCon,
+    vuelto,
+    detalle: `Fiado: ${cliente.nombre}`
+  });
+  fiadosDatos.movs.push({
+    id: nuevoId(),
+    cliente_id: cliente.id,
+    tipo: "pago",
+    monto,
+    detalle: medioPorId(medio).nombre,
+    fecha: mov.fecha,
+    movimiento_id: mov.id,
+    usuario_id: sesion.user.id,
+    usuario_nombre: nombreUsuarioActual(),
+    _pendiente: true
+  });
+  guardarFiadosLocal();
+  renderizarFiados();
+  return mov;
+}
+
 // Cobrar: entra a la caja como "Cobro de Fiado" y baja la deuda (se puede pagar una parte)
 document.getElementById("btn-cobrar-fiado").addEventListener("click", () => {
   const c = fiadosDatos.clientes.find((x) => x.id === cuentaId);
@@ -239,34 +273,8 @@ document.getElementById("btn-cobrar-fiado").addEventListener("click", () => {
     if (paga && paga < monto) { avisar("Con lo que paga no alcanza."); return; }
     if (paga) { pagaCon = redondear(paga); vuelto = redondear(paga - monto); }
   }
-  const { detalle, descuento, neto } = calcularDescuentos(monto, cobroMedio);
-  const mov = registrarMovimiento({
-    tipo: "ingreso",
-    categoria: "Cobro de Fiado",
-    medio: cobroMedio,
-    monto,
-    descuento,
-    neto,
-    descuentos: detalle,
-    paga_con: pagaCon,
-    vuelto,
-    detalle: `Fiado: ${c.nombre}`
-  });
-  fiadosDatos.movs.push({
-    id: nuevoId(),
-    cliente_id: c.id,
-    tipo: "pago",
-    monto,
-    detalle: medioPorId(cobroMedio).nombre,
-    fecha: mov.fecha,
-    movimiento_id: mov.id,
-    usuario_id: sesion.user.id,
-    usuario_nombre: nombreUsuarioActual(),
-    _pendiente: true
-  });
-  guardarFiadosLocal();
+  cobrarFiadoEnCaja({ cliente: c, monto, medio: cobroMedio, pagaCon, vuelto });
   modalCuenta.classList.add("oculto");
-  renderizarFiados();
   const resta = saldoCliente(c.id);
   avisar(`✅ ${c.nombre} pagó ${fmt(monto)}${vuelto ? ` · vuelto ${fmt(vuelto)}` : ""}${resta > 0.005 ? ` · todavía debe ${fmt(resta)}` : " · cuenta saldada"}`);
   if (navigator.onLine) sincronizarTodo();
@@ -292,35 +300,43 @@ async function deshacerPagoDeFiado(movimientoId) {
   renderizarFiados();
 }
 
+// Cancelar la cuenta sin cobrar: la puede hacer cualquiera, pero queda registrado
+// (quién, cuándo, cuánto y por qué). No entra plata a la caja.
 document.getElementById("btn-borrar-cuenta").addEventListener("click", async () => {
-  if (!permisos.dueno) return;
   const c = fiadosDatos.clientes.find((x) => x.id === cuentaId);
-  const ok = await dialogo({
-    icono: "🗑️",
-    titulo: `¿Borrar la cuenta de ${c.nombre}?`,
-    texto: `Debe ${fmt(saldoCliente(c.id))}. Se borra la cuenta con todo su historial y la deuda queda perdonada. No entra plata a la caja.`,
-    textoSi: "Borrar cuenta",
-    peligro: true
+  const saldo = saldoCliente(c.id);
+  const motivo = await dialogo({
+    icono: "✖",
+    titulo: `¿Cancelar la cuenta de ${c.nombre} sin cobrar?`,
+    texto: `Debe ${fmt(saldo)}. La cuenta queda en cero y NO entra plata a la caja. Queda registrado quién la canceló.\n\nSi el cliente paga ahora, mejor usá "Cobrar" o "Sumar un fiado" en la venta.`,
+    textoSi: "Cancelar la cuenta",
+    textoNo: "Volver",
+    peligro: true,
+    campo: { etiqueta: "¿Por qué? (obligatorio)", valor: "" }
   });
-  if (!ok) return;
-  if (!c._pendiente) {
-    try {
-      const resp = await fetch(`${SUPABASE_URL}/rest/v1/clientes?id=eq.${encodeURIComponent(c.id)}`, {
-        method: "DELETE",
-        headers: headersSupabase({ Prefer: "return=representation" })
-      });
-      if (!resp.ok) await lanzarErrorRespuesta(resp, "Error borrando la cuenta");
-    } catch (err) {
-      dialogo({ icono: "❌", titulo: "No se pudo borrar", texto: err instanceof TypeError ? "Sin conexión a internet." : err.message, soloAceptar: true });
-      return;
-    }
+  if (motivo === null) return;
+  if (!motivo.trim()) {
+    avisar("Escribí el motivo para poder cancelarla.");
+    return;
   }
-  fiadosDatos.clientes = fiadosDatos.clientes.filter((x) => x.id !== c.id);
-  fiadosDatos.movs = fiadosDatos.movs.filter((m) => m.cliente_id !== c.id);
+  fiadosDatos.movs.push({
+    id: nuevoId(),
+    cliente_id: c.id,
+    tipo: "cancelado",
+    monto: saldo,
+    detalle: motivo.trim(),
+    fecha: new Date().toISOString(),
+    movimiento_id: null,
+    usuario_id: sesion.user.id,
+    usuario_nombre: nombreUsuarioActual(),
+    _pendiente: true
+  });
   guardarFiadosLocal();
   modalCuenta.classList.add("oculto");
   renderizarFiados();
-  avisar("Cuenta borrada.");
+  renderizarCaja();
+  avisar(`Cuenta de ${c.nombre} cancelada (${fmt(saldo)}). Quedó registrado.`);
+  if (navigator.onLine) sincronizarTodo();
 });
 
 modalCuenta.addEventListener("keydown", (e) => {
@@ -333,6 +349,17 @@ modalCuenta.addEventListener("keydown", (e) => {
 const modalNota = document.getElementById("modal-nota");
 let notaEditando = null;
 let notaColor = "amarillo";
+
+// "hoy 18:30", "ayer 21:05", "hace 3 días (29/11 10:12)"
+function cuandoFue(iso) {
+  const f = new Date(iso);
+  const hora = f.toLocaleTimeString("es-UY", { hour: "2-digit", minute: "2-digit" });
+  const hoy = new Date();
+  const dias = Math.round((new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()) - new Date(f.getFullYear(), f.getMonth(), f.getDate())) / 86400000);
+  if (dias <= 0) return `hoy ${hora}`;
+  if (dias === 1) return `ayer ${hora}`;
+  return `hace ${dias} días (${f.toLocaleDateString("es-UY", { day: "2-digit", month: "2-digit" })} ${hora})`;
+}
 
 function renderizarNotas() {
   const cont = document.getElementById("lista-notas");
@@ -349,7 +376,8 @@ function renderizarNotas() {
     b.innerHTML = `
       <p>${esc(n.texto)}</p>
       ${n.destacado ? `<span class="destacado">${esc(n.destacado)}</span>` : ""}
-      <div class="item-sub">👤 ${esc(n.usuario_nombre || "-")}${n._pendiente ? " · ⏳" : ""}<span>Editar</span></div>`;
+      <div class="item-sub">👤 ${esc(n.usuario_nombre || "-")} · 🕒 ${esc(cuandoFue(n.fecha))}${n._pendiente ? " · ⏳" : ""}<span>Editar</span></div>`;
+    b.title = `Escrita el ${fechaHora(n.fecha)}` + (n.editada_por ? ` · editada por ${n.editada_por}` : "");
     b.addEventListener("click", () => abrirNota(n));
     cont.appendChild(b);
   });
@@ -362,7 +390,7 @@ function elegirColorNota(color) {
 
 function abrirNota(nota = null) {
   notaEditando = nota;
-  document.getElementById("titulo-nota").textContent = nota ? "✏️ Editar nota" : "📌 Nueva nota";
+  document.getElementById("titulo-nota").textContent = nota ? `✏️ Nota de ${nota.usuario_nombre || "-"} · ${cuandoFue(nota.fecha)}` : "📌 Nueva nota";
   document.getElementById("nota-texto").value = nota?.texto || "";
   document.getElementById("nota-destacado").value = nota?.destacado || "";
   elegirColorNota(nota?.color || "amarillo");
@@ -381,15 +409,19 @@ document.getElementById("btn-guardar-nota").addEventListener("click", () => {
     texto,
     destacado: document.getElementById("nota-destacado").value.trim(),
     color: notaColor,
-    usuario_id: sesion.user.id,
-    usuario_nombre: nombreUsuarioActual(),
-    fecha: new Date().toISOString(),
     _pendiente: true
   };
   if (notaEditando) {
+    // Al editarla se mantiene quién y cuándo la escribió
     Object.assign(fiadosDatos.notas.find((n) => n.id === notaEditando.id) || notaEditando, datos);
   } else {
-    fiadosDatos.notas.push({ id: nuevoId(), ...datos });
+    fiadosDatos.notas.push({
+      id: nuevoId(),
+      ...datos,
+      usuario_id: sesion.user.id,
+      usuario_nombre: nombreUsuarioActual(),
+      fecha: new Date().toISOString()
+    });
   }
   guardarFiadosLocal();
   modalNota.classList.add("oculto");

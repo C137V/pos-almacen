@@ -225,6 +225,19 @@ function dibujarPanel() {
     (cuentas.length ? barras(cuentas.slice(0, 8).map((c) => ({ etiqueta: esc(c.nombre), valor: c.saldo })), "ambar") : `<p class="ayuda-panel">Nadie debe nada.</p>`) +
     `</div></div>`;
 
+  // Cuentas de fiado canceladas sin cobrar en el mes (quién, cuánto y por qué)
+  const finDelMes = new Date(dia.getFullYear(), dia.getMonth() + 1, 1);
+  const canceladas = fiadosDatos.movs
+    .filter((f) => f.tipo === "cancelado" && new Date(f.fecha) >= inicioMes && new Date(f.fecha) < finDelMes)
+    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+  html += `<div class="panel-caja"><h4>✖ Cuentas de fiado canceladas sin cobrar (${canceladas.length}) · ${fmt(suma(canceladas))}</h4>`;
+  html += canceladas.length
+    ? `<table class="tabla-panel"><tr><th>Cuándo</th><th>Cliente</th><th>Quién</th><th>Monto</th><th>Motivo</th></tr>` +
+      canceladas.map((f) => `<tr><td>${esc(fechaHora(f.fecha))}</td><td>${esc(fiadosDatos.clientes.find((c) => c.id === f.cliente_id)?.nombre || "-")}</td>
+        <td>${esc(f.usuario_nombre)}</td><td><strong>${fmt(f.monto)}</strong></td><td>${esc(f.detalle)}</td></tr>`).join("") + `</table>`
+    : `<p class="ayuda-panel">Ninguna este mes.</p>`;
+  html += `</div>`;
+
   // ---------- Cierres de turno ----------
   const cerrados = turnos.filter((t) => t.estado === "cerrado").sort((a, b) => String(b.cerrado_en).localeCompare(String(a.cerrado_en)));
   const personas = [...new Set(cerrados.map((t) => t.cerrado_por_nombre).filter(Boolean))].sort();

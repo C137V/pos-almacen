@@ -130,7 +130,10 @@ function renderizarCaja() {
     </div>
     ${permisos.dueno ? `<div class="en-caja">💵 En caja: <strong>${fmt(r.esperado)}</strong> · Ventas: ${fmt(r.ventas)}</div>` : ""}`;
 
-  const lista = [...movimientosDelTurno(t.id)].sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+  const infoFiados = (typeof fiadosDatos === "undefined" ? [] : fiadosDatos.movs)
+    .filter((f) => (f.tipo === "cargo" || f.tipo === "cancelado") && f.fecha >= t.abierto_en)
+    .map((f) => ({ ...f, _fiado: true }));
+  const lista = [...movimientosDelTurno(t.id), ...infoFiados].sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
   document.getElementById("caja-contador").textContent = `${lista.length} movimiento${lista.length === 1 ? "" : "s"}`;
   const cont = document.getElementById("caja-movimientos");
   if (lista.length === 0) {
@@ -139,6 +142,20 @@ function renderizarCaja() {
   }
   cont.innerHTML = "";
   lista.forEach((m) => {
+    if (m._fiado) {
+      const c = fiadosDatos.clientes.find((x) => x.id === m.cliente_id);
+      const fila = document.createElement("div");
+      fila.className = "fila-mov fila-fiado " + m.tipo;
+      fila.innerHTML = `
+        <div class="mov-info">
+          <div><span class="tag ${m.tipo === "cargo" ? "tag-fiado" : "tag-cancelado"}">${m.tipo === "cargo" ? "📒 FIADO" : "✖ CUENTA CANCELADA"}</span>
+            <strong>${esc(c ? c.nombre : "Cliente")}</strong></div>
+          <div class="item-sub">🕒 ${esc(horaCorta(m.fecha))} · 👤 ${esc(m.usuario_nombre)}${m.detalle ? " · " + esc(m.detalle) : ""} · no entra a la caja${m._pendiente ? " · ⏳" : ""}</div>
+        </div>
+        <div class="mov-monto info">${fmt(m.monto)}</div>`;
+      cont.appendChild(fila);
+      return;
+    }
     const ing = m.tipo === "ingreso";
     const fila = document.createElement("div");
     fila.className = "fila-mov" + (m.anulado ? " anulado" : "");
@@ -199,6 +216,7 @@ function abrirTurno(efectivoInicial) {
 // ==========================================
 const modalVenta = document.getElementById("modal-venta");
 let ventaMedio = "efectivo";
+let ventaFiado = null; // { cliente, saldo } cuando se cobra un fiado junto con la venta
 let pasoVenta = 1;
 
 function abrirVenta() {
@@ -211,6 +229,7 @@ function abrirVenta() {
   document.getElementById("venta-detalle").value = "";
   document.getElementById("venta-cliente").value = "";
   document.getElementById("venta-categoria").value = "Venta Mostrador";
+  quitarFiadoDeVenta();
   seleccionarMedioVenta("efectivo");
   modalVenta.classList.remove("oculto");
   irPasoVenta(1);
@@ -263,8 +282,61 @@ function montoVenta() {
   return redondear(parseFloat(document.getElementById("venta-monto").value) || 0);
 }
 
+// Lo que se cobra en total: la compra + el fiado que se suma (si hay)
+function totalACobrar() {
+  return redondear(montoVenta() + (ventaFiado ? ventaFiado.saldo : 0));
+}
+
+// ---------- Sumar un fiado a la venta ----------
+function quitarFiadoDeVenta() {
+  ventaFiado = null;
+  document.getElementById("venta-fiado-cliente").value = "";
+  document.getElementById("venta-fiado-info").textContent = "";
+  document.getElementById("bloque-fiado-venta").classList.add("oculto");
+  document.getElementById("btn-sumar-fiado-venta").classList.remove("oculto");
+  actualizarTotalVenta();
+}
+
+function actualizarTotalVenta() {
+  const el = document.getElementById("venta-total");
+  el.classList.toggle("oculto", !ventaFiado);
+  if (ventaFiado) {
+    el.innerHTML = `Compra ${fmt(montoVenta())} + fiado de ${esc(ventaFiado.cliente.nombre)} ${fmt(ventaFiado.saldo)} = <strong>Total a cobrar ${fmt(totalACobrar())}</strong>`;
+  }
+  actualizarVuelto();
+  actualizarDescuentosVenta();
+}
+
+document.getElementById("btn-sumar-fiado-venta").addEventListener("click", () => {
+  const deben = fiadosDatos.clientes.filter((c) => saldoCliente(c.id) > 0.005);
+  if (!deben.length) {
+    avisar("Nadie tiene fiado pendiente.");
+    return;
+  }
+  document.getElementById("lista-clientes-deben").innerHTML = deben.map((c) => `<option value="${esc(c.nombre)}">`).join("");
+  document.getElementById("btn-sumar-fiado-venta").classList.add("oculto");
+  document.getElementById("bloque-fiado-venta").classList.remove("oculto");
+  document.getElementById("venta-fiado-cliente").focus();
+});
+
+document.getElementById("venta-fiado-cliente").addEventListener("input", (e) => {
+  const c = e.target.value.trim() ? clientePorNombre(e.target.value) : null;
+  const saldo = c ? saldoCliente(c.id) : 0;
+  const info = document.getElementById("venta-fiado-info");
+  if (c && saldo > 0.005) {
+    ventaFiado = { cliente: c, saldo };
+    info.textContent = `${c.nombre} debe ${fmt(saldo)}: se suma al total y su cuenta queda saldada.`;
+  } else {
+    ventaFiado = null;
+    info.textContent = c ? `${c.nombre} no debe nada.` : "";
+  }
+  actualizarTotalVenta();
+});
+
+document.getElementById("btn-quitar-fiado-venta").addEventListener("click", quitarFiadoDeVenta);
+
 function actualizarVuelto() {
-  const monto = montoVenta();
+  const monto = totalACobrar();
   const paga = parseFloat(document.getElementById("venta-paga-con").value) || 0;
   const el = document.getElementById("venta-vuelto");
   if (!paga) { el.textContent = "$0 (justo)"; el.className = ""; return; }
@@ -275,7 +347,7 @@ function actualizarVuelto() {
 
 function actualizarDescuentosVenta() {
   const box = document.getElementById("paso-descuentos");
-  const monto = montoVenta();
+  const monto = totalACobrar();
   const { detalle, neto } = calcularDescuentos(monto, ventaMedio);
   const ver = detalle.length > 0 && (permisos.dueno || permisos.costos);
   box.classList.toggle("oculto", !ver);
@@ -285,10 +357,7 @@ function actualizarDescuentosVenta() {
     `<div class="neto">Te quedan: <strong>${fmt(neto)}</strong></div>`;
 }
 
-document.getElementById("venta-monto").addEventListener("input", () => {
-  actualizarVuelto();
-  actualizarDescuentosVenta();
-});
+document.getElementById("venta-monto").addEventListener("input", actualizarTotalVenta);
 document.getElementById("venta-paga-con").addEventListener("input", actualizarVuelto);
 document.getElementById("venta-monto").addEventListener("focus", () => irPasoVenta(1));
 document.getElementById("venta-paga-con").addEventListener("focus", () => (pasoVenta = 3));
@@ -302,9 +371,14 @@ document.querySelectorAll("#paso-efectivo [data-billete]").forEach((b) =>
 
 function guardarVenta() {
   const monto = montoVenta();
-  if (!(monto > 0)) {
+  if (!(monto > 0) && !ventaFiado) {
     avisar("Poné el monto de la venta.");
     irPasoVenta(1);
+    return;
+  }
+  if (ventaFiado && ventaMedio === "fiado") {
+    avisar("No se puede fiar y cobrar un fiado en la misma venta.");
+    irPasoVenta(2);
     return;
   }
   // Fiado: no entra plata a la caja, se anota en la cuenta del cliente
@@ -319,15 +393,32 @@ function guardarVenta() {
     modalVenta.classList.add("oculto");
     return;
   }
+  const total = totalACobrar();
   let pagaCon = null, vuelto = null;
   if (ventaMedio === "efectivo") {
     const paga = parseFloat(document.getElementById("venta-paga-con").value) || 0;
-    if (paga && paga < monto) {
+    if (paga && paga < total) {
       avisar("Con lo que paga no alcanza.");
       irPasoVenta(3);
       return;
     }
-    if (paga) { pagaCon = redondear(paga); vuelto = redondear(paga - monto); }
+    if (paga) { pagaCon = redondear(paga); vuelto = redondear(paga - total); }
+  }
+  // Fiado sumado: se registra su cobro aparte (la cuenta queda saldada)
+  const fiado = ventaFiado;
+  if (fiado) {
+    cobrarFiadoEnCaja({
+      cliente: fiado.cliente,
+      monto: fiado.saldo,
+      medio: ventaMedio,
+      pagaCon: monto > 0 ? null : pagaCon,
+      vuelto: monto > 0 ? null : vuelto
+    });
+  }
+  if (!(monto > 0)) {
+    modalVenta.classList.add("oculto");
+    avisar(`✅ ${fiado.cliente.nombre} pagó su fiado de ${fmt(fiado.saldo)}${vuelto ? `. Vuelto: ${fmt(vuelto)}` : ""}`);
+    return;
   }
   const { detalle, descuento, neto } = calcularDescuentos(monto, ventaMedio);
   registrarMovimiento({
@@ -343,7 +434,8 @@ function guardarVenta() {
     detalle: document.getElementById("venta-detalle").value.trim()
   });
   modalVenta.classList.add("oculto");
-  avisar(vuelto ? `✅ Venta de ${fmt(monto)} guardada. Vuelto: ${fmt(vuelto)}` : `✅ Venta de ${fmt(monto)} (${medioPorId(ventaMedio).nombre}) guardada`);
+  const conFiado = fiado ? ` + fiado de ${fiado.cliente.nombre} ${fmt(fiado.saldo)} = ${fmt(total)}` : "";
+  avisar(vuelto ? `✅ Venta de ${fmt(monto)}${conFiado}. Vuelto: ${fmt(vuelto)}` : `✅ Venta de ${fmt(monto)}${conFiado} (${medioPorId(ventaMedio).nombre}) guardada`);
 }
 
 document.getElementById("btn-guardar-venta").addEventListener("click", guardarVenta);
@@ -878,10 +970,11 @@ document.addEventListener("keydown", (e) => {
     }
     if (e.key === "Enter") {
       const en = document.activeElement?.id;
+      if (en === "venta-fiado-cliente") { e.preventDefault(); irPasoVenta(2); return; }
       if (en === "venta-detalle" || en === "venta-categoria" || en === "venta-cliente" || pasoVenta === 3) { e.preventDefault(); guardarVenta(); return; }
       e.preventDefault();
       if (pasoVenta === 1) {
-        if (!(montoVenta() > 0)) { avisar("Poné el monto primero."); return; }
+        if (!(montoVenta() > 0) && !ventaFiado) { avisar("Poné el monto primero."); return; }
         irPasoVenta(2);
       } else if (pasoVenta === 2) {
         if (ventaMedio === "efectivo") irPasoVenta(3);

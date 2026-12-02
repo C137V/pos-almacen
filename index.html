@@ -249,7 +249,7 @@
           <div class="vuelto">Vuelto: <strong id="cobro-vuelto">$0 (justo)</strong></div>
           <button type="button" id="btn-cobrar-fiado" class="btn-caja-guardar venta">✅ COBRAR</button>
         </div>
-        <button type="button" id="btn-borrar-cuenta" class="btn-link peligro oculto">🗑️ Borrar la cuenta sin cobrar</button>
+        <button type="button" id="btn-borrar-cuenta" class="btn-link peligro oculto">✖ Cancelar la cuenta sin cobrar</button>
       </div>
     </div>
 
@@ -297,6 +297,17 @@
             <button type="button" class="btn-calc" data-calc="venta-monto">🧮</button>
           </div>
         </div>
+        <button type="button" id="btn-sumar-fiado-venta" class="btn-link link-fiado">📒 Sumar un fiado a esta venta</button>
+        <div class="paso oculto" id="bloque-fiado-venta">
+          <label for="venta-fiado-cliente">Cliente que paga su fiado junto con esta compra</label>
+          <div class="input-con-boton">
+            <input type="text" id="venta-fiado-cliente" list="lista-clientes-deben" placeholder="Nombre del cliente" autocomplete="off">
+            <button type="button" id="btn-quitar-fiado-venta" class="btn-secundario" title="Quitar">✕</button>
+          </div>
+          <datalist id="lista-clientes-deben"></datalist>
+          <div id="venta-fiado-info" class="item-sub"></div>
+        </div>
+        <div id="venta-total" class="total-venta oculto"></div>
         <div class="paso" id="paso-medio-venta">
           <label>2. Medio de pago <small>(flechas ⬅️➡️)</small></label>
           <div id="venta-medios" class="medios"></div>
