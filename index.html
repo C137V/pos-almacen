@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Mi Almacén - Productos</title>
+  <title>Almacén Khali</title>
   <link rel="stylesheet" href="style.css">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#1e293b">
@@ -40,6 +40,24 @@
       </form>
       <button type="button" id="btn-modo-registro" class="btn-link">¿Sos nuevo? Crear cuenta</button>
       <p id="ayuda-olvido" class="ayuda-olvido">¿Te olvidaste la contraseña? Pedile al dueño que te ponga una nueva.</p>
+      <button type="button" id="btn-volver-pin" class="btn-link oculto">← Volver a entrar con PIN</button>
+    </div>
+  </div>
+
+  <!-- Pantalla del PIN (computadora del mostrador) -->
+  <div id="pantalla-pin" class="pantalla-completa oculto">
+    <div class="login-caja">
+      <img src="./icons/icon-192.png" class="login-logo" alt="Almacén Khali">
+      <h1>Almacén Khali</h1>
+      <p id="pin-mensaje" class="login-mensaje">Ingresá tu PIN</p>
+      <div id="pin-puntos" class="pin-puntos"><span></span><span></span><span></span><span></span></div>
+      <div id="teclado-pin" class="teclado-pin">
+        <button type="button" data-tecla="1">1</button><button type="button" data-tecla="2">2</button><button type="button" data-tecla="3">3</button>
+        <button type="button" data-tecla="4">4</button><button type="button" data-tecla="5">5</button><button type="button" data-tecla="6">6</button>
+        <button type="button" data-tecla="7">7</button><button type="button" data-tecla="8">8</button><button type="button" data-tecla="9">9</button>
+        <span></span><button type="button" data-tecla="0">0</button><button type="button" data-tecla="borrar">⌫</button>
+      </div>
+      <button type="button" id="btn-pin-email" class="btn-link">Primera vez en esta computadora: entrar con email</button>
     </div>
   </div>
 
@@ -57,7 +75,7 @@
   <!-- Barra superior con estado de conexión -->
   <header class="topbar">
     <div>
-      <h1>Gestión de Productos</h1>
+      <h1>Almacén Khali</h1>
       <span class="subtexto"><span id="contador-productos">0 productos cargados</span> · <span id="usuario-actual"></span></span>
     </div>
     <div class="estado-red">
@@ -88,17 +106,205 @@
         <button type="button" id="dialogo-no" class="btn-secundario">Cancelar</button>
         <button type="button" id="dialogo-si" class="btn-primario">Aceptar</button>
       </div>
+      <button type="button" id="dialogo-tercero" class="btn-link oculto"></button>
     </div>
   </div>
 
   <!-- Pestañas: Productos / Proveedores / Pedidos -->
   <nav id="pestanas" class="pestanas oculto">
+    <button type="button" class="pestana" data-vista="caja">💵 Caja</button>
     <button type="button" class="pestana activa" data-vista="productos">📦 Productos</button>
     <button type="button" class="pestana" data-vista="proveedores">🚚 Proveedores</button>
     <button type="button" class="pestana" data-vista="pedidos">📝 Pedidos</button>
   </nav>
 
   <main class="contenedor">
+
+    <!-- ===== VISTA CAJA ===== -->
+    <section id="vista-caja" class="oculto">
+      <div id="caja-estado" class="caja-estado"></div>
+
+      <!-- Caja cerrada -->
+      <div id="caja-cerrada" class="tarjeta-caja oculto">
+        <div class="icono-grande">🔒</div>
+        <h2>La caja está cerrada</h2>
+        <p class="ayuda-panel" id="caja-ultimo-cierre"></p>
+        <div class="campo">
+          <label for="caja-inicial">¿Con cuánto efectivo arranca la caja?</label>
+          <input type="number" id="caja-inicial" min="0" step="any" inputmode="decimal">
+        </div>
+        <button type="button" id="btn-abrir-turno" class="btn-primario btn-grande">Abrir turno</button>
+      </div>
+
+      <!-- Caja abierta -->
+      <div id="caja-abierta" class="oculto">
+        <div class="botones-caja">
+          <button type="button" id="btn-venta" class="btn-caja venta">📈 + VENTA<small>Tocá o apretá Enter</small></button>
+          <button type="button" id="btn-egreso" class="btn-caja egreso">📉 − EGRESO<small>Tocá o apretá Shift</small></button>
+        </div>
+        <div class="botones-fila">
+          <button type="button" id="btn-cerrar-turno" class="btn-secundario">🔒 Cerrar turno / Arqueo</button>
+          <button type="button" id="btn-config-caja" class="btn-secundario oculto">⚙️ Configuración</button>
+        </div>
+        <div class="historial-caja">
+          <div class="historial-cabecera">
+            <strong>🕒 Movimientos del turno</strong>
+            <span id="caja-contador" class="item-sub"></span>
+          </div>
+          <div id="caja-movimientos"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Venta -->
+    <div id="modal-venta" class="modal oculto">
+      <div class="modal-contenido">
+        <div class="modal-header cabecera-venta">
+          <h2 id="titulo-venta">+ Venta</h2>
+          <button type="button" class="btn-cerrar" data-cerrar="modal-venta">✕</button>
+        </div>
+        <div class="paso" id="paso-monto-venta">
+          <label for="venta-monto">1. Monto ($)</label>
+          <div class="input-con-boton">
+            <input type="number" id="venta-monto" class="input-monto" min="0" step="any" inputmode="decimal" placeholder="0">
+            <button type="button" class="btn-calc" data-calc="venta-monto">🧮</button>
+          </div>
+        </div>
+        <div class="paso" id="paso-medio-venta">
+          <label>2. Medio de pago <small>(flechas ⬅️➡️)</small></label>
+          <div id="venta-medios" class="medios"></div>
+        </div>
+        <div class="paso" id="paso-efectivo">
+          <label for="venta-paga-con">3. ¿Con cuánto paga?</label>
+          <input type="number" id="venta-paga-con" min="0" step="any" inputmode="decimal" placeholder="Vacío = pago justo">
+          <div class="billetes">
+            <button type="button" data-billete="100">$100</button><button type="button" data-billete="200">$200</button>
+            <button type="button" data-billete="500">$500</button><button type="button" data-billete="1000">$1000</button>
+            <button type="button" data-billete="2000">$2000</button>
+          </div>
+          <div class="vuelto">Vuelto: <strong id="venta-vuelto">$0 (justo)</strong></div>
+        </div>
+        <div class="paso oculto" id="paso-descuentos">
+          <div id="venta-descuentos" class="descuentos-tarjeta"></div>
+        </div>
+        <div class="fila-doble">
+          <div class="campo">
+            <label for="venta-categoria">Tipo</label>
+            <select id="venta-categoria">
+              <option value="Venta Mostrador">Venta Mostrador</option>
+              <option value="Otro Ingreso">Otro ingreso</option>
+            </select>
+          </div>
+          <div class="campo">
+            <label for="venta-detalle">Detalle (opcional)</label>
+            <input type="text" id="venta-detalle" placeholder="Ej: recarga">
+          </div>
+        </div>
+        <button type="button" id="btn-guardar-venta" class="btn-caja-guardar venta">GUARDAR VENTA (Enter ⏎)</button>
+      </div>
+    </div>
+
+    <!-- Egreso -->
+    <div id="modal-egreso" class="modal oculto">
+      <div class="modal-contenido">
+        <div class="modal-header cabecera-egreso">
+          <h2>− Egreso</h2>
+          <button type="button" class="btn-cerrar" data-cerrar="modal-egreso">✕</button>
+        </div>
+        <div class="paso">
+          <label for="egreso-monto">1. Monto ($)</label>
+          <div class="input-con-boton">
+            <input type="number" id="egreso-monto" class="input-monto" min="0" step="any" inputmode="decimal" placeholder="0">
+            <button type="button" class="btn-calc" data-calc="egreso-monto">🧮</button>
+          </div>
+        </div>
+        <div class="paso">
+          <label>2. ¿De dónde sale la plata? <small>(flechas ⬅️➡️)</small></label>
+          <div class="medios" id="egreso-origen">
+            <button type="button" data-origen="caja" class="activo">💵 Caja</button>
+            <button type="button" data-origen="mise">🗃️ MISE</button>
+          </div>
+        </div>
+        <div class="fila-doble">
+          <div class="campo">
+            <label for="egreso-categoria">3. Categoría</label>
+            <select id="egreso-categoria">
+              <option>Mercadería/Proveedores</option>
+              <option>Gastos Operativos</option>
+              <option>Sueldos</option>
+              <option>Retiro Dueños</option>
+              <option>Otro</option>
+            </select>
+          </div>
+          <div class="campo" id="campo-egreso-proveedor">
+            <label for="egreso-proveedor">Proveedor</label>
+            <select id="egreso-proveedor"></select>
+          </div>
+        </div>
+        <div class="campo">
+          <label for="egreso-detalle" id="label-egreso-detalle">4. Detalle</label>
+          <input type="text" id="egreso-detalle" placeholder="Ej: factura 1234, luz, sueldo de Paula">
+        </div>
+        <button type="button" id="btn-guardar-egreso" class="btn-caja-guardar egreso">GUARDAR EGRESO (Enter ⏎)</button>
+      </div>
+    </div>
+
+    <!-- Cierre de turno -->
+    <div id="modal-cierre" class="modal oculto">
+      <div class="modal-contenido">
+        <div class="modal-header">
+          <h2>🔒 Cerrar turno</h2>
+          <button type="button" class="btn-cerrar" data-cerrar="modal-cierre">✕</button>
+        </div>
+        <p class="ayuda-panel">Contá todo el efectivo que hay en la caja (billetes y monedas) y escribí el total.</p>
+        <div class="campo">
+          <label for="cierre-contado">Efectivo contado ($)</label>
+          <div class="input-con-boton">
+            <input type="number" id="cierre-contado" class="input-monto" min="0" step="any" inputmode="decimal" placeholder="0">
+            <button type="button" class="btn-calc" data-calc="cierre-contado">🧮</button>
+          </div>
+        </div>
+        <button type="button" id="btn-confirmar-cierre" class="btn-primario btn-grande">Confirmar cierre</button>
+      </div>
+    </div>
+
+    <!-- Calculadora -->
+    <div id="modal-calc" class="modal oculto">
+      <div class="modal-contenido calc">
+        <div class="modal-header">
+          <h3>🧮 Calculadora</h3>
+          <button type="button" class="btn-cerrar" data-cerrar="modal-calc">✕</button>
+        </div>
+        <div id="calc-pantalla" class="calc-pantalla">0</div>
+        <div class="calc-teclas">
+          <button data-c="C" class="c-rojo">C</button><button data-c="DEL" class="c-ambar">⌫</button><button data-c="%" class="c-ambar">%</button><button data-c="÷" class="c-op">÷</button>
+          <button data-c="7">7</button><button data-c="8">8</button><button data-c="9">9</button><button data-c="×" class="c-op">×</button>
+          <button data-c="4">4</button><button data-c="5">5</button><button data-c="6">6</button><button data-c="-" class="c-op">−</button>
+          <button data-c="1">1</button><button data-c="2">2</button><button data-c="3">3</button><button data-c="+" class="c-op">+</button>
+          <button data-c="0" class="doble">0</button><button data-c=".">.</button><button data-c="=" class="c-igual">=</button>
+        </div>
+        <button type="button" id="btn-calc-usar" class="btn-primario btn-grande">✅ Usar este total</button>
+      </div>
+    </div>
+
+    <!-- Configuración de la caja (dueño) -->
+    <div id="modal-config-caja" class="modal oculto">
+      <div class="modal-contenido">
+        <div class="modal-header">
+          <h2>⚙️ Configuración de la caja</h2>
+          <button type="button" class="btn-cerrar" data-cerrar="modal-config-caja">✕</button>
+        </div>
+        <div class="campo">
+          <label for="config-fondo">Fondo inicial de la caja ($)</label>
+          <input type="number" id="config-fondo" min="0" step="any" inputmode="decimal">
+          <small class="ayuda-panel">Se usa solo si no hay un cierre anterior. Si hay, el turno arranca con lo contado en ese cierre.</small>
+        </div>
+        <h3 class="subtitulo">Descuentos por medio de pago</h3>
+        <p class="ayuda-panel">Lo que te descuenta el POS o el sistema en cada venta (arancel, descuento MIDES...). Se calcula sobre el monto cobrado.</p>
+        <div id="config-medios"></div>
+        <button type="button" id="btn-guardar-config" class="btn-primario btn-grande">Guardar configuración</button>
+      </div>
+    </div>
 
     <!-- ===== VISTA PROVEEDORES ===== -->
     <section id="vista-proveedores" class="oculto">
@@ -457,5 +663,7 @@
   <script src="app.js"></script>
   <script src="proveedores.js"></script>
   <script src="excel.js"></script>
+  <script src="pin.js"></script>
+  <script src="caja.js"></script>
 </body>
 </html>

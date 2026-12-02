@@ -66,6 +66,7 @@ function guardarProductoDB(producto, accion = "UPSERT") {
     storeCola.add({
       tabla: "productos",
       accion,
+      usuario_id: sesion?.user?.id || null,
       datos: producto,
       fecha: new Date().toISOString()
     });
@@ -243,6 +244,7 @@ function guardarSesion(nueva) {
   sesion = nueva;
   if (nueva) localStorage.setItem(CLAVE_SESION, JSON.stringify(nueva));
   else localStorage.removeItem(CLAVE_SESION);
+  if (nueva && typeof actualizarSesionGuardada === "function") actualizarSesionGuardada(nueva);
 }
 
 function guardarPerfil(nuevo) {
@@ -250,6 +252,7 @@ function guardarPerfil(nuevo) {
   if (nuevo) localStorage.setItem(CLAVE_PERFIL, JSON.stringify(nuevo));
   else localStorage.removeItem(CLAVE_PERFIL);
   calcularPermisos();
+  if (nuevo && typeof actualizarPerfilGuardado === "function") actualizarPerfilGuardado(nuevo);
 }
 
 function calcularPermisos() {
@@ -264,7 +267,8 @@ function calcularPermisos() {
     precios: dueno || (activo && !!p.puede_precios),
     costos: dueno || (activo && !!p.puede_ver_costos),
     borrar: dueno || (activo && !!p.puede_borrar),
-    pedidos: dueno || (activo && !!p.puede_pedidos)
+    pedidos: dueno || (activo && !!p.puede_pedidos),
+    caja: dueno || (activo && p.puede_caja !== false)
   };
 }
 
@@ -594,6 +598,8 @@ async function sincronizarTodo() {
         await eliminarPendienteSync(op.op_id);
         continue;
       }
+      // Cambio hecho por otra persona en esta computadora: se sube cuando ella entre
+      if (op.usuario_id && op.usuario_id !== sesion.user.id) continue;
       // Falló antes: esperar hasta su próximo intento
       if (op.proximo_intento && op.proximo_intento > Date.now()) continue;
 
@@ -626,6 +632,7 @@ async function sincronizarTodo() {
     try {
       await descargarProveedores();
       if (permisos.pedidos) await sincronizarPedidos();
+      if (permisos.caja) await sincronizarCaja();
     } catch (err) {
       if (err instanceof TypeError) throw err;
       console.warn("Proveedores/pedidos:", err.message);
@@ -1402,7 +1409,8 @@ function dialogo({
   textoNo = "Cancelar",
   soloAceptar = false,
   peligro = false,
-  campo = null // { etiqueta, valor, generar: true }
+  campo = null, // { etiqueta, valor, generar: true, tipo: "password", numerico: true, largo: 4 }
+  textoTercero = "" // tercer botón opcional: devuelve "tercero"
 } = {}) {
   const modal = document.getElementById("modal-dialogo");
   const btnSi = document.getElementById("dialogo-si");
@@ -1420,11 +1428,18 @@ function dialogo({
   btnSi.className = peligro ? "btn-peligro-lleno" : "btn-primario";
   btnNo.textContent = textoNo;
   btnNo.classList.toggle("oculto", soloAceptar);
+  const btnTercero = document.getElementById("dialogo-tercero");
+  btnTercero.textContent = textoTercero;
+  btnTercero.classList.toggle("oculto", !textoTercero);
 
   campoBox.classList.toggle("oculto", !campo);
   if (campo) {
     document.getElementById("dialogo-campo-etiqueta").textContent = campo.etiqueta || "";
     input.value = campo.valor || "";
+    input.type = campo.tipo || "text";
+    input.inputMode = campo.numerico ? "numeric" : "text";
+    if (campo.largo) input.maxLength = campo.largo;
+    else input.removeAttribute("maxlength");
     document.getElementById("dialogo-generar").classList.toggle("oculto", !campo.generar);
   }
 
@@ -1449,6 +1464,9 @@ function responderDialogo(aceptar) {
 
 document.getElementById("dialogo-si").addEventListener("click", () => responderDialogo(true));
 document.getElementById("dialogo-no").addEventListener("click", () => responderDialogo(false));
+document.getElementById("dialogo-tercero").addEventListener("click", () => {
+  if (resolverDialogo) resolverDialogo("tercero");
+});
 document.getElementById("modal-dialogo").addEventListener("click", (e) => {
   if (e.target.id === "modal-dialogo") responderDialogo(false);
 });
@@ -1490,8 +1508,10 @@ function cambiarModoLogin(registro) {
 
 function mostrarPantallaLogin(mensaje = "") {
   pantallaPendiente.classList.add("oculto");
+  if (typeof ocultarPantallaPin === "function") ocultarPantallaPin();
   pantallaLogin.classList.remove("oculto");
   cambiarModoLogin(false);
+  document.getElementById("btn-volver-pin").classList.toggle("oculto", !hayUsuariosGuardados());
   if (mensaje) mensajeLogin(mensaje, "error");
 }
 
@@ -1507,6 +1527,7 @@ function mostrarPantallaPendiente() {
 function ocultarPantallasIngreso() {
   pantallaLogin.classList.add("oculto");
   pantallaPendiente.classList.add("oculto");
+  ocultarPantallaPin();
 }
 
 // Muestra u oculta botones generales según los permisos
@@ -1532,7 +1553,7 @@ async function entrarALaApp() {
     }
   }
   if (!sesion) {
-    mostrarPantallaLogin();
+    mostrarPantallaInicio();
     return;
   }
   if (!perfil || !perfil.activo) {
@@ -1573,6 +1594,7 @@ formLogin.addEventListener("submit", async (e) => {
     }
     document.getElementById("login-pass").value = "";
     await entrarALaApp();
+    await ofrecerPin();
   } catch (err) {
     mensajeLogin(err instanceof TypeError ? "No hay conexión con el servidor." : err.message, "error");
   } finally {
@@ -1641,7 +1663,8 @@ document.getElementById("btn-revisar-aprobacion").addEventListener("click", asyn
   if (!permisos.activo && sesion) avisar("Todavía no fue aprobada.");
 });
 
-// Cierra la sesión y borra los datos guardados en este dispositivo
+// Cierra la sesión de esta persona. Si nadie más usa esta computadora con PIN,
+// además borra los datos guardados en el dispositivo.
 async function salirSinPreguntar(mensaje = "") {
   const token = sesion?.access_token;
   if (token && navigator.onLine) {
@@ -1650,6 +1673,14 @@ async function salirSinPreguntar(mensaje = "") {
       headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` }
     }).catch(() => {});
   }
+  if (sesion?.user?.id) olvidarUsuarioGuardado(sesion.user.id);
+  if (hayUsuariosGuardados()) {
+    // Otras personas siguen entrando con PIN acá: los datos del almacén se quedan
+    await cambiarUsuario();
+    if (mensaje) mostrarPantallaPin(mensaje);
+    return;
+  }
+  limpiarCaja();
   guardarSesion(null);
   guardarPerfil(null);
   limpiarProveedoresYPedidos();
@@ -1666,7 +1697,22 @@ async function salirSinPreguntar(mensaje = "") {
 }
 
 async function cerrarSesion() {
-  const pendientes = (await obtenerPendientesSync()).length;
+  // Con PIN guardado: lo normal es solo cambiar de usuario
+  let yaConfirmo = false;
+  if (sesion && tienePinEnEsteDispositivo(sesion.user.id)) {
+    const r = await dialogo({
+      icono: "🔄",
+      titulo: "¿Cambiar de usuario?",
+      texto: "Tu sesión queda guardada: volvés a entrar con tu PIN.",
+      textoSi: "Cambiar usuario",
+      textoNo: "Cancelar",
+      textoTercero: "Cerrar sesión del todo en esta computadora"
+    });
+    if (r === true) return cambiarUsuario();
+    if (r !== "tercero") return;
+    yaConfirmo = true;
+  }
+  const pendientes = (await obtenerPendientesSync()).length + contarPendientesCaja();
   if (pendientes > 0) {
     const salir = await dialogo({
       icono: "⚠️",
@@ -1677,7 +1723,7 @@ async function cerrarSesion() {
       peligro: true
     });
     if (!salir) return;
-  } else {
+  } else if (!yaConfirmo) {
     const salir = await dialogo({
       icono: "👋",
       titulo: "¿Cerrar sesión?",
@@ -1694,6 +1740,7 @@ document.getElementById("btn-salir-pendiente").addEventListener("click", () => s
 
 // ----- Panel de usuarios (solo dueño) -----
 const PERMISOS_EDITABLES = [
+  { campo: "puede_caja", texto: "Caja: vender, egresos y turnos" },
   { campo: "puede_crear", texto: "Cargar productos nuevos y editar sus datos" },
   { campo: "puede_stock", texto: "Actualizar stock y vencimiento" },
   { campo: "puede_precios", texto: "Cambiar precios y packs" },
@@ -1851,7 +1898,7 @@ function iniciarCiclos() {
   guardarPerfil(leerJSONGuardado(CLAVE_PERFIL));
 
   if (!sesion) {
-    mostrarPantallaLogin();
+    mostrarPantallaInicio();
     return;
   }
   await entrarALaApp();

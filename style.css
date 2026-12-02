@@ -602,6 +602,7 @@ body {
   white-space: nowrap;
 }
 .pestana.activa { background: white; color: #1e293b; }
+body.vista-caja .solo-productos,
 body.vista-proveedores .solo-productos,
 body.vista-pedidos .solo-productos { display: none !important; }
 
@@ -701,3 +702,129 @@ body.vista-pedidos .solo-productos { display: none !important; }
 /* ===== Herramientas del dueño ===== */
 .herramientas { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
 .herramientas button { flex: 1; font-size: 0.85rem; }
+
+/* ===== PIN ===== */
+.pin-puntos { display: flex; justify-content: center; gap: 14px; margin: 14px 0 18px; }
+.pin-puntos span { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #1e293b; }
+.pin-puntos span.lleno { background: #1e293b; }
+.teclado-pin { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 280px; margin: 0 auto; }
+.teclado-pin button {
+  height: 62px;
+  border-radius: 14px;
+  border: 1px solid var(--borde);
+  background: #f8fafc;
+  font-size: 1.6rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.teclado-pin button:active { background: #e2e8f0; transform: scale(0.97); }
+.sacudir { animation: sacudir 0.35s; }
+@keyframes sacudir {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-8px); }
+  75% { transform: translateX(8px); }
+}
+#dialogo-tercero { display: block; width: 100%; margin-top: 10px; color: var(--peligro); }
+
+/* ===== Caja ===== */
+.caja-estado {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.9rem;
+  margin-bottom: 12px;
+}
+.caja-estado:empty { display: none; }
+.en-caja { background: #1e293b; color: white; padding: 6px 12px; border-radius: 999px; }
+.tarjeta-caja {
+  background: white;
+  border: 1px solid var(--borde);
+  border-radius: 16px;
+  padding: 22px;
+  text-align: center;
+  max-width: 420px;
+  margin: 10px auto;
+}
+.tarjeta-caja .campo { text-align: left; margin-top: 12px; }
+.tarjeta-caja .campo input { font-size: 1.3rem; font-weight: 700; }
+.tarjeta-caja .btn-grande { width: 100%; }
+.botones-caja { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.btn-caja {
+  height: 108px;
+  border: none;
+  border-radius: 16px;
+  color: white;
+  font-size: 1.35rem;
+  font-weight: 900;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+}
+.btn-caja small { font-size: 0.72rem; font-weight: 600; opacity: 0.85; background: rgba(0,0,0,0.18); padding: 2px 10px; border-radius: 999px; }
+.btn-caja.venta { background: #059669; border-bottom: 4px solid #065f46; }
+.btn-caja.egreso { background: #e11d48; border-bottom: 4px solid #9f1239; }
+.btn-caja:active { transform: scale(0.99); }
+.historial-caja { background: white; border: 1px solid var(--borde); border-radius: 14px; overflow: hidden; }
+.historial-cabecera { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; }
+.fila-mov { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-top: 1px solid #f1f5f9; }
+.fila-mov .mov-info { flex: 1; min-width: 0; font-size: 0.9rem; }
+.fila-mov .mov-info .tag { margin-right: 4px; }
+.mov-monto { font-weight: 900; font-size: 1.1rem; white-space: nowrap; }
+.mov-monto.ing { color: #059669; }
+.mov-monto.egr { color: #e11d48; }
+.fila-mov.anulado { opacity: 0.45; }
+.fila-mov.anulado .mov-monto { text-decoration: line-through; }
+.tag-ing { background: #d1fae5 !important; color: #065f46 !important; font-weight: 700; }
+.tag-egr { background: #ffe4e6 !important; color: #9f1239 !important; font-weight: 700; }
+.btn-anular { background: none; border: none; color: #94a3b8; font-size: 1rem; cursor: pointer; padding: 4px 6px; }
+.btn-anular:hover { color: var(--peligro); }
+
+/* Ventanas de venta y egreso */
+.cabecera-venta, .cabecera-egreso { margin: -18px -18px 14px; padding: 14px 18px; color: white; border-radius: 14px 14px 0 0; }
+.cabecera-venta { background: #059669; }
+.cabecera-egreso { background: #e11d48; }
+.cabecera-venta .btn-cerrar, .cabecera-egreso .btn-cerrar { color: white; }
+.paso { border: 2px solid #e2e8f0; border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; transition: all 0.15s; }
+.paso.activo { border-color: #10b981; background: rgba(236, 253, 245, 0.5); box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.15); }
+.paso > label { display: block; font-size: 0.78rem; font-weight: 800; text-transform: uppercase; color: #475569; margin-bottom: 6px; }
+.paso > label small { text-transform: none; font-weight: 600; color: #94a3b8; }
+.input-monto { flex: 1; font-size: 1.6rem !important; font-weight: 900; padding: 8px 12px; border: 1px solid var(--borde); border-radius: 10px; min-width: 0; }
+.paso input[type="number"]:not(.input-monto) { width: 100%; font-size: 1.2rem; font-weight: 800; padding: 9px 12px; border: 1px solid var(--borde); border-radius: 10px; }
+.btn-calc { background: #1e293b; color: white; border: none; border-radius: 10px; padding: 0 14px; font-size: 1.2rem; cursor: pointer; }
+.medios { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; }
+.medios button { padding: 10px 6px; border-radius: 10px; border: 1px solid var(--borde); background: #f8fafc; font-weight: 700; font-size: 0.85rem; cursor: pointer; }
+.medios button.activo { background: #059669; color: white; border-color: #047857; }
+#egreso-origen button.activo { background: #e11d48; border-color: #be123c; }
+.billetes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.billetes button { background: white; border: 1px solid #6ee7b7; color: #065f46; font-weight: 700; border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+.vuelto { text-align: right; margin-top: 8px; font-size: 1.1rem; }
+.vuelto strong { font-size: 1.5rem; color: #059669; }
+.vuelto strong.falta { color: var(--peligro); }
+.descuentos-tarjeta { font-size: 0.9rem; color: #475569; }
+.descuentos-tarjeta .neto { margin-top: 4px; color: #065f46; font-size: 1rem; }
+.btn-caja-guardar { width: 100%; padding: 15px; border: none; border-radius: 14px; color: white; font-weight: 900; font-size: 1rem; cursor: pointer; margin-top: 6px; }
+.btn-caja-guardar.venta { background: #059669; }
+.btn-caja-guardar.egreso { background: #e11d48; }
+
+/* Calculadora */
+.calc { max-width: 360px; }
+.calc-pantalla { background: #f1f5f9; border-radius: 12px; padding: 14px; text-align: right; font-size: 2rem; font-weight: 900; margin-bottom: 10px; word-break: break-all; min-height: 66px; }
+.calc-teclas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+.calc-teclas button { height: 52px; border-radius: 12px; border: 1px solid #e2e8f0; background: #f8fafc; font-size: 1.3rem; font-weight: 700; cursor: pointer; }
+.calc-teclas .doble { grid-column: span 2; }
+.calc-teclas .c-rojo { background: #ffe4e6; color: #be123c; }
+.calc-teclas .c-ambar { background: #fef3c7; color: #92400e; }
+.calc-teclas .c-op { background: #e2e8f0; color: #047857; }
+.calc-teclas .c-igual { background: #059669; color: white; }
+
+/* Configuración */
+.fila-descuento { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
+.fila-descuento input { padding: 8px; border: 1px solid var(--borde); border-radius: 8px; font-size: 0.9rem; }
+.fila-descuento input[type="text"] { flex: 1; min-width: 0; }
+.fila-descuento input[type="number"] { width: 70px; }

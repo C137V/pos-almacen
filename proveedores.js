@@ -44,26 +44,38 @@ function nuevoId() {
 // ==========================================
 const puedeVerProveedores = () => permisos.crear || permisos.pedidos;
 
+let usuarioDeLaVista = null;
+
 function actualizarPestanas() {
   const nav = document.getElementById("pestanas");
-  const verProv = puedeVerProveedores();
-  const verPed = permisos.pedidos;
-  nav.classList.toggle("oculto", !verProv && !verPed);
-  nav.querySelector('[data-vista="proveedores"]').classList.toggle("oculto", !verProv);
-  nav.querySelector('[data-vista="pedidos"]').classList.toggle("oculto", !verPed);
-  // Si perdió el permiso de la pestaña en la que estaba, vuelve a Productos
-  if ((vistaActual === "proveedores" && !verProv) || (vistaActual === "pedidos" && !verPed)) {
-    cambiarVista("productos");
+  const ver = {
+    caja: !!permisos.caja,
+    productos: true,
+    proveedores: puedeVerProveedores(),
+    pedidos: !!permisos.pedidos
+  };
+  Object.entries(ver).forEach(([v, si]) => nav.querySelector(`[data-vista="${v}"]`).classList.toggle("oculto", !si));
+  nav.classList.toggle("oculto", Object.values(ver).filter(Boolean).length < 2);
+
+  // Al entrar una persona nueva: empieza en la Caja si la puede usar
+  const quien = sesion?.user?.id || null;
+  if (quien !== usuarioDeLaVista) {
+    usuarioDeLaVista = quien;
+    cambiarVista(ver.caja ? "caja" : "productos");
+    return;
   }
+  // Si perdió el permiso de la pestaña en la que estaba, vuelve a Productos
+  if (!ver[vistaActual]) cambiarVista("productos");
 }
 
 function cambiarVista(vista) {
   vistaActual = vista;
-  document.body.classList.toggle("vista-proveedores", vista === "proveedores");
-  document.body.classList.toggle("vista-pedidos", vista === "pedidos");
-  document.getElementById("vista-proveedores").classList.toggle("oculto", vista !== "proveedores");
-  document.getElementById("vista-pedidos").classList.toggle("oculto", vista !== "pedidos");
+  ["caja", "proveedores", "pedidos"].forEach((v) => {
+    document.body.classList.toggle(`vista-${v}`, vista === v);
+    document.getElementById(`vista-${v}`).classList.toggle("oculto", vista !== v);
+  });
   document.querySelectorAll(".pestana").forEach((b) => b.classList.toggle("activa", b.dataset.vista === vista));
+  if (vista === "caja") renderizarCaja();
   if (vista === "proveedores") renderizarProveedores();
   if (vista === "pedidos") renderizarPedidos();
 }
