@@ -155,6 +155,22 @@
 
       <!-- Caja abierta -->
       <div id="caja-abierta" class="oculto">
+        <!-- Ticket: productos escaneados que se cobran juntos -->
+        <div id="ticket" class="ticket">
+          <div class="ticket-escaner">
+            <input type="text" id="ticket-codigo" placeholder="🔍 Escaneá, o escribí código o nombre" autocomplete="off" enterkeyhint="done">
+            <button type="button" id="btn-ticket-camara" class="btn-secundario" title="Escanear con la cámara">📷</button>
+          </div>
+          <div id="ticket-sugerencias" class="ticket-sugerencias oculto"></div>
+          <div id="ticket-rapidos" class="ticket-rapidos"></div>
+          <div id="ticket-lineas"></div>
+          <p id="ticket-vacio" class="ticket-vacio">El ticket está vacío. Escaneá productos, o usá <strong>+ VENTA</strong> para cobrar solo el monto, como siempre.</p>
+          <div id="ticket-pie" class="ticket-pie oculto">
+            <button type="button" id="btn-vaciar-ticket" class="btn-link">🗑️ Vaciar ticket</button>
+            <div class="ticket-total"><span id="ticket-cuenta"></span> Total <strong id="ticket-total">$0</strong></div>
+            <button type="button" id="btn-cobrar-ticket" class="btn-primario btn-cobrar">COBRAR <small>(Enter)</small></button>
+          </div>
+        </div>
         <div class="botones-caja">
           <button type="button" id="btn-venta" class="btn-caja venta">📈 + VENTA<small>Tocá o apretá Enter</small></button>
           <button type="button" id="btn-egreso" class="btn-caja egreso">📉 − EGRESO<small>Tocá o apretá Shift</small></button>
@@ -291,7 +307,7 @@
           <button type="button" class="btn-cerrar" data-cerrar="modal-venta">✕</button>
         </div>
         <div class="paso" id="paso-monto-venta">
-          <label for="venta-monto">1. Monto ($)</label>
+          <label for="venta-monto" id="etiqueta-monto-venta">1. Monto ($)</label>
           <div class="input-con-boton">
             <input type="number" id="venta-monto" class="input-monto" min="0" step="any" inputmode="decimal" placeholder="0">
             <button type="button" class="btn-calc" data-calc="venta-monto">🧮</button>
@@ -823,6 +839,7 @@
   <script src="excel.js"></script>
   <script src="pin.js"></script>
   <script src="caja.js"></script>
+  <script src="ticket.js"></script>
   <script src="fiados.js"></script>
   <script src="panel.js"></script>
   <script src="navegacion.js"></script>

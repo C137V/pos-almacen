@@ -1,0 +1,348 @@
+// ==========================================
+// TICKET DE LA CAJA: escanear productos y cobrarlos juntos
+// (sin lector también funciona: cámara, buscar por nombre,
+//  botones rápidos o monto libre; y la venta por monto de siempre)
+// ==========================================
+const CLAVE_TICKET = "pos_ticket";
+let ticket = (() => {
+  try { return JSON.parse(localStorage.getItem(CLAVE_TICKET)) || []; } catch { return []; }
+})();
+
+function guardarTicket() {
+  localStorage.setItem(CLAVE_TICKET, JSON.stringify(ticket));
+}
+
+function ticketTieneLineas() {
+  return ticket.length > 0;
+}
+
+function totalTicket() {
+  return redondear(ticket.reduce((s, l) => s + redondear(l.cantidad * l.precio), 0));
+}
+
+// Lo que se guarda en la venta (y con lo que la base baja el stock)
+function itemsDelTicket() {
+  return ticket.map((l) => ({
+    producto_id: l.producto_id || null,
+    codigo: l.codigo || "",
+    nombre: l.nombre,
+    cantidad: l.cantidad,
+    precio: l.precio,
+    subtotal: redondear(l.cantidad * l.precio),
+    por_kilo: !!l.por_kilo
+  }));
+}
+
+function resumenTicket() {
+  const enOrden = [...ticket].reverse(); // en el orden en que se escanearon
+  const partes = enOrden.slice(0, 3).map((l) => `${l.nombre} ${l.por_kilo ? cantidadTexto(l) : "×" + l.cantidad}`);
+  return partes.join(", ") + (ticket.length > 3 ? ` y ${ticket.length - 3} más` : "");
+}
+
+function unidadesTicket() {
+  return ticket.reduce((s, l) => s + (l.por_kilo ? 1 : l.cantidad), 0);
+}
+
+function vaciarTicket() {
+  ticket = [];
+  guardarTicket();
+  renderizarTicket();
+}
+
+function cantidadTexto(l) {
+  return l.por_kilo
+    ? `${l.cantidad.toLocaleString("es-UY", { maximumFractionDigits: 3 })} kg`
+    : `${l.cantidad}`;
+}
+
+// "0,350" -> 0.35 ; "350" -> 0.35 (si es 50 o más se toma como gramos)
+function leerPeso(texto) {
+  const n = parseFloat(String(texto || "").replace(",", "."));
+  if (!(n > 0)) return null;
+  return Math.round((n >= 50 ? n / 1000 : n) * 1000) / 1000;
+}
+
+async function pedirPeso(prod, valor = "") {
+  const r = await dialogo({
+    icono: "⚖️",
+    titulo: `¿Cuánto pesa? ${prod.nombre}`,
+    texto: `Precio por kg: ${fmt(prod.precio_venta)}. Podés poner kilos (0,350) o gramos (350).`,
+    textoSi: "Agregar",
+    campo: { etiqueta: "Peso", valor, decimal: true }
+  });
+  if (r === null || r === false) return null;
+  const kg = leerPeso(r);
+  if (!kg) avisar("Ese peso no es válido.");
+  return kg;
+}
+
+async function pedirPrecio(nombre) {
+  const r = await dialogo({
+    icono: "💲",
+    titulo: `¿A cuánto se cobra ${nombre}?`,
+    texto: "Este producto no tiene precio cargado.",
+    textoSi: "Agregar",
+    campo: { etiqueta: "Precio ($)", decimal: true }
+  });
+  if (r === null || r === false) return null;
+  const n = parseFloat(String(r).replace(",", "."));
+  return n > 0 ? redondear(n) : null;
+}
+
+// Agrega un producto (o suma 1 si ya estaba)
+async function agregarProductoAlTicket(prod) {
+  if (!caja.turno) {
+    avisar("Primero abrí el turno.");
+    return;
+  }
+  let precio = redondear(Number(prod.precio_venta) || 0);
+  if (!(precio > 0)) {
+    precio = await pedirPrecio(prod.nombre);
+    if (!precio) return;
+  }
+  if (prod.venta_por_peso) {
+    const kg = await pedirPeso({ ...prod, precio_venta: precio });
+    if (!kg) return;
+    ticket.unshift({ id: nuevoId(), producto_id: prod.id, codigo: prod.codigo, nombre: prod.nombre, precio, cantidad: kg, por_kilo: true });
+  } else {
+    const ya = ticket.find((l) => l.producto_id === prod.id && !l.por_kilo && l.precio === precio);
+    if (ya) {
+      ya.cantidad += 1;
+      ticket = [ya, ...ticket.filter((l) => l !== ya)]; // lo último escaneado queda arriba
+    } else {
+      ticket.unshift({ id: nuevoId(), producto_id: prod.id, codigo: prod.codigo, nombre: prod.nombre, precio, cantidad: 1, por_kilo: false });
+    }
+  }
+  guardarTicket();
+  renderizarTicket(prod.id);
+}
+
+async function agregarMontoLibre(montoInicial = "") {
+  if (!caja.turno) { avisar("Primero abrí el turno."); return; }
+  const r = await dialogo({
+    icono: "✍️",
+    titulo: "Monto libre",
+    texto: "Para algo sin código o que no está cargado.",
+    textoSi: "Agregar",
+    campo: { etiqueta: "Monto ($)", valor: montoInicial, decimal: true }
+  });
+  if (r === null || r === false) return;
+  const n = parseFloat(String(r).replace(",", "."));
+  if (!(n > 0)) { avisar("Ese monto no es válido."); return; }
+  ticket.unshift({ id: nuevoId(), producto_id: null, codigo: "", nombre: "Monto libre", precio: redondear(n), cantidad: 1, por_kilo: false });
+  guardarTicket();
+  renderizarTicket();
+}
+
+// Lo que llega del lector USB, de la cámara o del cuadro de búsqueda
+async function agregarCodigoAlTicket(codigo) {
+  codigo = String(codigo || "").trim();
+  if (!codigo) return;
+  const prod = productosCache.find((p) => p.codigo === codigo);
+  if (prod) {
+    agregarProductoAlTicket(prod);
+    return;
+  }
+  const r = await dialogo({
+    icono: "⚠️",
+    titulo: "Producto no cargado",
+    texto: `El código ${codigo} no está en el sistema.` + (permisos.crear ? " Podés cargarlo ahora o cobrarlo como monto libre." : " Cobralo como monto libre y avisale al dueño."),
+    textoSi: "Cobrar como monto libre",
+    textoNo: "Cancelar",
+    textoTercero: permisos.crear ? "Cargar producto" : ""
+  });
+  if (r === true) agregarMontoLibre();
+  else if (r === "tercero") abrirFormularioNuevo(codigo);
+}
+
+function cambiarCantidad(linea, delta) {
+  linea.cantidad = Math.round((linea.cantidad + delta) * 1000) / 1000;
+  if (linea.cantidad <= 0) ticket = ticket.filter((l) => l !== linea);
+  guardarTicket();
+  renderizarTicket();
+}
+
+async function editarLinea(linea) {
+  if (linea.por_kilo) {
+    const kg = await pedirPeso({ nombre: linea.nombre, precio_venta: linea.precio }, String(linea.cantidad).replace(".", ","));
+    if (!kg) return;
+    linea.cantidad = kg;
+  } else {
+    const r = await dialogo({
+      icono: "🔢",
+      titulo: linea.nombre,
+      textoSi: "Listo",
+      textoTercero: "Quitar del ticket",
+      campo: { etiqueta: "Cantidad", valor: String(linea.cantidad), numerico: true }
+    });
+    if (r === "tercero") { ticket = ticket.filter((l) => l !== linea); }
+    else if (r) {
+      const n = parseInt(r, 10);
+      if (n > 0) linea.cantidad = n;
+      else ticket = ticket.filter((l) => l !== linea);
+    } else return;
+  }
+  guardarTicket();
+  renderizarTicket();
+}
+
+// Botones rápidos: productos sin código de barras (pan, bizcochos, verdura...)
+// Se arman solos: son los productos cuyo código no es un número de barras.
+function productosRapidos() {
+  return productosCache
+    .filter((p) => p.codigo && !/^\d{6,14}$/.test(p.codigo))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"))
+    .slice(0, 12);
+}
+
+function renderizarTicket(resaltarId = null) {
+  const caja_ = document.getElementById("ticket");
+  if (!caja_) return;
+  caja_.classList.toggle("oculto", !caja.turno);
+
+  const rap = document.getElementById("ticket-rapidos");
+  rap.innerHTML = "";
+  productosRapidos().forEach((p) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "rapido";
+    b.innerHTML = `${esc(p.nombre)}<small>${fmt(p.precio_venta)}${p.venta_por_peso ? "/kg" : ""}</small>`;
+    b.addEventListener("click", () => agregarProductoAlTicket(p));
+    rap.appendChild(b);
+  });
+  const libre = document.createElement("button");
+  libre.type = "button";
+  libre.className = "rapido libre";
+  libre.innerHTML = "+ Monto libre<small>sin producto</small>";
+  libre.addEventListener("click", () => agregarMontoLibre());
+  rap.appendChild(libre);
+
+  const cont = document.getElementById("ticket-lineas");
+  cont.innerHTML = "";
+  ticket.forEach((l) => {
+    const prod = l.producto_id ? productosCache.find((p) => p.id === l.producto_id) : null;
+    const fila = document.createElement("div");
+    fila.className = "linea-ticket" + (resaltarId && l.producto_id === resaltarId ? " nueva" : "");
+    const foto = prod?.foto_url ? `<img src="${esc(prod.foto_url)}" alt="">` : `<span class="sin-foto">${l.producto_id ? "📦" : "✍️"}</span>`;
+    const quedan = prod ? ` · quedan ${esc(formatoCantidad(Number(prod.stock) - (l.cantidad || 0), prod))}` : "";
+    fila.innerHTML = `
+      ${foto}
+      <div class="linea-info">
+        <strong>${esc(l.nombre)}</strong>
+        <div class="item-sub">${fmt(l.precio)}${l.por_kilo ? " el kg" : " c/u"}${quedan}</div>
+      </div>
+      <div class="linea-cant">
+        ${l.por_kilo
+          ? `<button type="button" class="btn-peso" title="Cambiar peso">${esc(cantidadTexto(l))} ✎</button>`
+          : `<button type="button" class="menos" aria-label="Uno menos">−</button><button type="button" class="num">${l.cantidad}</button><button type="button" class="mas" aria-label="Uno más">+</button>`}
+      </div>
+      <div class="linea-subtotal">${fmt(l.cantidad * l.precio)}</div>
+      <button type="button" class="btn-quitar-linea" title="Quitar">✕</button>`;
+    fila.querySelector(".menos")?.addEventListener("click", () => cambiarCantidad(l, -1));
+    fila.querySelector(".mas")?.addEventListener("click", () => cambiarCantidad(l, 1));
+    fila.querySelector(".num")?.addEventListener("click", () => editarLinea(l));
+    fila.querySelector(".btn-peso")?.addEventListener("click", () => editarLinea(l));
+    fila.querySelector(".btn-quitar-linea").addEventListener("click", () => {
+      ticket = ticket.filter((x) => x !== l);
+      guardarTicket();
+      renderizarTicket();
+    });
+    cont.appendChild(fila);
+  });
+
+  const hay = ticket.length > 0;
+  document.getElementById("ticket-pie").classList.toggle("oculto", !hay);
+  document.getElementById("ticket-vacio").classList.toggle("oculto", hay);
+  const unidades = unidadesTicket();
+  document.getElementById("ticket-total").textContent = fmt(totalTicket());
+  document.getElementById("ticket-cuenta").textContent = `${unidades} artículo${unidades === 1 ? "" : "s"}`;
+}
+
+// ---------- Buscador del ticket (código o nombre) ----------
+const inputTicket = document.getElementById("ticket-codigo");
+const sugerencias = document.getElementById("ticket-sugerencias");
+let sugeridos = [];
+
+function buscarParaTicket(texto) {
+  const t = sinTildes(texto.trim());
+  if (t.length < 2) return [];
+  const palabras = t.split(/\s+/);
+  return productosCache
+    .filter((p) => {
+      const base = sinTildes(p.nombre + " " + p.codigo);
+      return palabras.every((w) => base.includes(w));
+    })
+    .slice(0, 6);
+}
+
+function mostrarSugerencias() {
+  sugeridos = buscarParaTicket(inputTicket.value);
+  sugerencias.classList.toggle("oculto", !sugeridos.length);
+  sugerencias.innerHTML = "";
+  sugeridos.forEach((p) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.innerHTML = `<span>${esc(p.nombre)}</span><strong>${fmt(p.precio_venta)}${p.venta_por_peso ? "/kg" : ""}</strong>`;
+    b.addEventListener("click", () => elegirSugerido(p));
+    sugerencias.appendChild(b);
+  });
+}
+
+function limpiarBuscadorTicket() {
+  inputTicket.value = "";
+  sugeridos = [];
+  sugerencias.classList.add("oculto");
+}
+
+function elegirSugerido(p) {
+  limpiarBuscadorTicket();
+  agregarProductoAlTicket(p);
+}
+
+inputTicket.addEventListener("input", mostrarSugerencias);
+inputTicket.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { e.preventDefault(); limpiarBuscadorTicket(); inputTicket.blur(); return; }
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  const valor = inputTicket.value.trim();
+  if (!valor) {
+    // Enter con el buscador vacío: cobrar (o venta por monto si no hay ticket)
+    inputTicket.blur();
+    abrirVenta();
+    return;
+  }
+  const exacto = productosCache.find((p) => p.codigo === valor);
+  if (exacto) { limpiarBuscadorTicket(); agregarProductoAlTicket(exacto); return; }
+  if (sugeridos.length === 1) { elegirSugerido(sugeridos[0]); return; }
+  if (/^\d{4,}$/.test(valor)) { limpiarBuscadorTicket(); agregarCodigoAlTicket(valor); return; }
+  if (!sugeridos.length) avisar("No encontré ese producto.");
+});
+
+document.getElementById("btn-ticket-camara").addEventListener("click", () => abrirCamara("ticket"));
+document.getElementById("btn-cobrar-ticket").addEventListener("click", (e) => { e.currentTarget.blur(); abrirVenta(); });
+document.getElementById("btn-vaciar-ticket").addEventListener("click", async () => {
+  const ok = await dialogo({ icono: "🗑️", titulo: "¿Vaciar el ticket?", texto: "Se sacan todos los productos. No se cobra nada.", textoSi: "Vaciar", peligro: true });
+  if (ok) vaciarTicket();
+});
+
+// ---------- Stock en este dispositivo (la nube lo baja sola con el script 12) ----------
+function ajustarStockLocal(items, signo) {
+  const porId = new Map();
+  (items || []).forEach((it) => {
+    if (it.producto_id) porId.set(it.producto_id, (porId.get(it.producto_id) || 0) + Number(it.cantidad || 0));
+  });
+  if (!porId.size || !db) return;
+  const tx = db.transaction("productos", "readwrite");
+  const store = tx.objectStore("productos");
+  porId.forEach((cant, id) => {
+    const p = productosCache.find((x) => x.id === id);
+    if (!p) return;
+    p.stock = Math.round(((Number(p.stock) || 0) - signo * cant) * 1000) / 1000;
+    store.put(p);
+  });
+  tx.oncomplete = () => {
+    if (vistaActual === "productos") renderizarLista();
+  };
+}
+
+renderizarTicket();

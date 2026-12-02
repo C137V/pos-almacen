@@ -97,7 +97,7 @@ function renderizarFiados() {
 document.getElementById("buscar-fiado").addEventListener("input", renderizarFiados);
 
 // Anota un fiado (crea la cuenta si no existe). Lo usan "+ Fiado" y la venta con medio "Fiado".
-function anotarFiado(nombreCliente, monto, detalle) {
+function anotarFiado(nombreCliente, monto, detalle, items = []) {
   let cliente = clientePorNombre(nombreCliente);
   if (!cliente) {
     cliente = { id: nuevoId(), nombre: nombreCliente.trim(), telefono: "", creado_en: new Date().toISOString(), _pendiente: true };
@@ -113,6 +113,7 @@ function anotarFiado(nombreCliente, monto, detalle) {
     movimiento_id: null,
     usuario_id: sesion.user.id,
     usuario_nombre: nombreUsuarioActual(),
+    ...(items.length ? { items } : {}), // productos que se llevó (la base baja el stock)
     _pendiente: true
   });
   guardarFiadosLocal();

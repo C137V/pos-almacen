@@ -104,6 +104,7 @@ function renderizarCaja() {
     renderizarNotas();
   }
   const abierta = !!caja.turno;
+  if (typeof renderizarTicket === "function") renderizarTicket();
   document.getElementById("caja-cerrada").classList.toggle("oculto", abierta);
   document.getElementById("caja-abierta").classList.toggle("oculto", !abierta);
   document.getElementById("btn-config-caja").classList.toggle("oculto", !permisos.dueno);
@@ -224,7 +225,12 @@ function abrirVenta() {
     dialogo({ icono: "🔒", titulo: "Primero abrí el turno", texto: "La caja está cerrada.", soloAceptar: true });
     return;
   }
-  document.getElementById("venta-monto").value = "";
+  const conTicket = typeof ticketTieneLineas === "function" && ticketTieneLineas();
+  const inputMonto = document.getElementById("venta-monto");
+  inputMonto.value = conTicket ? totalTicket() : "";
+  inputMonto.readOnly = conTicket;
+  document.getElementById("etiqueta-monto-venta").textContent = conTicket ? `1. Total del ticket (${unidadesTicket()} artículos)` : "1. Monto ($)";
+  document.querySelector('#paso-monto-venta .btn-calc').classList.toggle("oculto", conTicket);
   document.getElementById("venta-paga-con").value = "";
   document.getElementById("venta-detalle").value = "";
   document.getElementById("venta-cliente").value = "";
@@ -232,7 +238,18 @@ function abrirVenta() {
   quitarFiadoDeVenta();
   seleccionarMedioVenta("efectivo");
   modalVenta.classList.remove("oculto");
-  irPasoVenta(1);
+  irPasoVenta(conTicket ? 2 : 1);
+}
+
+// Productos del ticket que se están cobrando (vacío si es venta por monto)
+function itemsDeEstaVenta() {
+  return document.getElementById("venta-monto").readOnly && typeof itemsDelTicket === "function" ? itemsDelTicket() : [];
+}
+
+function terminarVentaConTicket(items) {
+  if (!items.length) return;
+  ajustarStockLocal(items, 1);
+  vaciarTicket();
 }
 
 // Medios de la venta: los de la configuración + "Fiado" (se anota en la cuenta del cliente)
@@ -271,7 +288,7 @@ function irPasoVenta(n) {
   document.getElementById("paso-monto-venta").classList.toggle("activo", n === 1);
   document.getElementById("paso-medio-venta").classList.toggle("activo", n === 2);
   document.getElementById("paso-efectivo").classList.toggle("activo", n === 3);
-  if (n === 1) setTimeout(() => document.getElementById("venta-monto").focus(), 30);
+  if (n === 1 && !document.getElementById("venta-monto").readOnly) setTimeout(() => document.getElementById("venta-monto").focus(), 30);
   if (n === 2) document.activeElement?.blur();
   if (n === 3) setTimeout(() => document.getElementById("venta-paga-con").focus(), 30);
   document.getElementById("paso-fiado-cliente").classList.toggle("activo", n === 4);
@@ -389,8 +406,10 @@ function guardarVenta() {
       irPasoVenta(4);
       return;
     }
-    anotarFiado(cliente, monto, document.getElementById("venta-detalle").value.trim());
+    const itemsF = itemsDeEstaVenta();
+    anotarFiado(cliente, monto, document.getElementById("venta-detalle").value.trim() || (itemsF.length ? resumenTicket() : ""), itemsF);
     modalVenta.classList.add("oculto");
+    terminarVentaConTicket(itemsF);
     return;
   }
   const total = totalACobrar();
@@ -421,6 +440,7 @@ function guardarVenta() {
     return;
   }
   const { detalle, descuento, neto } = calcularDescuentos(monto, ventaMedio);
+  const items = itemsDeEstaVenta();
   registrarMovimiento({
     tipo: "ingreso",
     categoria: document.getElementById("venta-categoria").value,
@@ -431,9 +451,11 @@ function guardarVenta() {
     descuentos: detalle,
     paga_con: pagaCon,
     vuelto,
-    detalle: document.getElementById("venta-detalle").value.trim()
+    items,
+    detalle: document.getElementById("venta-detalle").value.trim() || (items.length ? resumenTicket() : "")
   });
   modalVenta.classList.add("oculto");
+  terminarVentaConTicket(items);
   const conFiado = fiado ? ` + fiado de ${fiado.cliente.nombre} ${fmt(fiado.saldo)} = ${fmt(total)}` : "";
   avisar(vuelto ? `✅ Venta de ${fmt(monto)}${conFiado}. Vuelto: ${fmt(vuelto)}` : `✅ Venta de ${fmt(monto)}${conFiado} (${medioPorId(ventaMedio).nombre}) guardada`);
 }
@@ -544,6 +566,7 @@ function registrarMovimiento(datos) {
 // Marca como anulado el movimiento que está guardado ahora (la lista se renueva al sincronizar)
 function marcarAnuladoLocal(id) {
   const actual = caja.movimientos.find((x) => x.id === id);
+  if (actual && !actual.anulado && actual.tipo === "ingreso" && actual.items?.length) ajustarStockLocal(actual.items, -1);
   if (actual) {
     actual.anulado = true;
     actual.anulado_por = sesion.user.id;

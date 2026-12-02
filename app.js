@@ -662,6 +662,7 @@ async function sincronizarTodo() {
     // Solo se redibuja la lista si algo cambió (así no "salta" mientras se mira)
     if (huboNovedades || pendientes.length > 0) {
       productosCache = await obtenerTodosProductos();
+      if (typeof renderizarTicket === "function") renderizarTicket();
       renderizarLista();
     }
   } catch (err) {
@@ -838,7 +839,9 @@ function cerrarCamara() {
 function procesarCodigoEscaneado(codigo) {
   const existente = productosCache.find((p) => p.codigo === codigo);
 
-  if (modoEscaneo === "buscar") {
+  if (modoEscaneo === "ticket") {
+    agregarCodigoAlTicket(codigo);
+  } else if (modoEscaneo === "buscar") {
     consultarCodigo(codigo);
   } else {
     if (existente) {
@@ -1354,7 +1357,9 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Enter") {
     if (bufferEscaner.length >= 4) {
       e.preventDefault();
-      consultarCodigo(bufferEscaner);
+      // En la caja con el turno abierto, lo escaneado va al ticket
+      if (vistaActual === "caja" && caja.turno && !hayModalAbierto()) agregarCodigoAlTicket(bufferEscaner);
+      else consultarCodigo(bufferEscaner);
     }
     bufferEscaner = "";
     return;
@@ -1396,6 +1401,7 @@ window.addEventListener("offline", actualizarEstadoRed);
 
 async function recargarDatos() {
   productosCache = await obtenerTodosProductos();
+  if (typeof renderizarTicket === "function") renderizarTicket();
   renderizarLista();
   await actualizarEstadoRed();
 }
@@ -1459,7 +1465,7 @@ function dialogo({
     document.getElementById("dialogo-campo-etiqueta").textContent = campo.etiqueta || "";
     input.value = campo.valor || "";
     input.type = campo.tipo || "text";
-    input.inputMode = campo.numerico ? "numeric" : "text";
+    input.inputMode = campo.decimal ? "decimal" : campo.numerico ? "numeric" : "text";
     if (campo.largo) input.maxLength = campo.largo;
     else input.removeAttribute("maxlength");
     document.getElementById("dialogo-generar").classList.toggle("oculto", !campo.generar);
