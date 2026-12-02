@@ -4,7 +4,6 @@
 // En la pantalla inicial pide apretarlo dos veces para salir.
 // (Usa funciones y datos de los otros archivos)
 // ==========================================
-let ultimoAtrasParaSalir = 0;
 
 // Algunas ventanas necesitan cerrarse "a su manera" (apagar la cámara, avisar que se canceló...)
 const CERRAR_VENTANA = {
@@ -65,20 +64,47 @@ function manejarAtras() {
   return false;
 }
 
-// Se deja siempre un paso "de reserva" en el historial para poder atrapar el botón atrás
-history.replaceState({ inicio: true }, "");
-history.pushState({ reserva: true }, "");
+// ---------- Pasos "de reserva" en el historial ----------
+// Chrome en Android ignora los pasos que una página agrega sin que la persona haya
+// tocado algo (para que ninguna página impida salir). Por eso los pasos de reserva
+// se agregan cuando se toca la pantalla o una tecla, y se dejan varios por si se
+// aprieta "atrás" muchas veces seguidas (cerrar varias ventanas).
+const MAX_RESERVAS = 3;
+let reservas = 0;
+let ignorarPop = 0;
+let esperandoSalida = false;
+
+history.replaceState({ nav: "inicio" }, "");
+
+function recargarReservas() {
+  esperandoSalida = false;
+  while (reservas < MAX_RESERVAS) {
+    history.pushState({ nav: "reserva" }, "");
+    reservas++;
+  }
+}
+
+["click", "keydown", "touchend", "pointerup"].forEach((ev) =>
+  document.addEventListener(ev, recargarReservas, true)
+);
 
 window.addEventListener("popstate", () => {
-  if (manejarAtras()) {
-    history.pushState({ reserva: true }, "");
+  if (ignorarPop > 0) {
+    ignorarPop--;
     return;
   }
-  if (Date.now() - ultimoAtrasParaSalir < 2500) {
-    history.back(); // segunda vez seguida: se sale de la app
-    return;
+  reservas = Math.max(0, reservas - 1);
+  if (manejarAtras()) return;
+
+  // En la pantalla de inicio sin nada abierto: el próximo "atrás" sale de la app
+  if (!esperandoSalida) {
+    esperandoSalida = true;
+    avisar("Apretá atrás otra vez para salir");
   }
-  ultimoAtrasParaSalir = Date.now();
-  avisar("Apretá atrás otra vez para salir");
-  history.pushState({ reserva: true }, "");
+  // Se sacan las reservas que queden, así el siguiente "atrás" cierra de verdad
+  if (reservas > 0) {
+    ignorarPop++;
+    history.go(-reservas);
+    reservas = 0;
+  }
 });
