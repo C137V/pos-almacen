@@ -214,6 +214,16 @@ function actualizarFotoLocal(idProducto, fotoUrl) {
   });
 }
 
+// Borra un producto solo de este dispositivo (sin mandar nada a la nube)
+function borrarProductoLocal(id) {
+  return new Promise((resolve) => {
+    const tx = db.transaction("productos", "readwrite");
+    tx.objectStore("productos").delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => resolve();
+  });
+}
+
 function limpiarDatosLocales() {
   return new Promise((resolve) => {
     const tx = db.transaction(["productos", "cola_sincronizacion"], "readwrite");
@@ -620,6 +630,14 @@ async function sincronizarTodo() {
           avisar(`No se guardó "${op.datos.nombre}": ${err.message}.`);
           continue;
         }
+        // Otra persona cargó ese mismo código antes: queda el suyo y este se descarta
+        if (/23505|duplicate key|already exists|productos_codigo/i.test(err.message)) {
+          await eliminarPendienteSync(op.op_id);
+          await borrarProductoLocal(op.datos.id);
+          ultimaCompleta = 0; // traer el producto de la otra persona
+          avisar(`El código ${op.datos.codigo} ya lo había cargado otra persona: quedó ese.`);
+          continue;
+        }
         // Error del servidor para este producto: reintentar más tarde, seguir con los demás
         await registrarFalloPendiente(op, err);
       }
@@ -957,7 +975,8 @@ formProducto.addEventListener("submit", async (e) => {
   }
 
   const producto = {
-    id: idExistente || "prod_" + Date.now(),
+    // Con un pedacito al azar: dos celulares cargando en el mismo instante no chocan
+    id: idExistente || "prod_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
     codigo,
     foto: fotoActualBase64,
     foto_url: fotoActualBase64?.startsWith("http") ? fotoActualBase64 : (fotoActualBase64 ? (anterior?.foto_url || null) : null),
