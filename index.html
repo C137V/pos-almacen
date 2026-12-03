@@ -677,17 +677,10 @@
             </div>
             <div class="campo">
               <label for="categoria">Categoría</label>
-              <select id="categoria">
-                <option value="Almacén">Almacén</option>
-                <option value="Bebidas">Bebidas</option>
-                <option value="Lácteos y Frescos">Lácteos y Frescos</option>
-                <option value="Panadería">Panadería</option>
-                <option value="Fiambrería">Fiambrería</option>
-                <option value="Limpieza">Limpieza</option>
-                <option value="Perfumería">Perfumería</option>
-                <option value="Golosinas">Golosinas</option>
-                <option value="Otros">Otros</option>
-              </select>
+              <div class="input-con-boton">
+                <select id="categoria"></select>
+                <button type="button" id="btn-editar-categorias" class="btn-secundario oculto" title="Crear, cambiar o borrar categorías">✎</button>
+              </div>
             </div>
           </div>
 
@@ -834,9 +827,26 @@
   <!-- Hoja que se usa solo al imprimir un pedido -->
   <div id="zona-impresion"></div>
 
+  <!-- Categorías de productos (solo el dueño) -->
+  <div id="modal-categorias" class="modal oculto">
+    <div class="modal-contenido">
+      <div class="modal-header">
+        <h2>🏷️ Categorías</h2>
+        <button type="button" id="btn-cerrar-categorias" class="btn-cerrar">✕</button>
+      </div>
+      <div class="input-con-boton">
+        <input type="text" id="nueva-categoria" placeholder="Nueva categoría (ej: Congelados)" autocomplete="off">
+        <button type="button" id="btn-agregar-categoria" class="btn-primario">+ Agregar</button>
+      </div>
+      <p class="ayuda-panel">✎ cambia el nombre (a todos sus productos). 🗑 borra la categoría: sus productos pasan a "Otros".</p>
+      <div id="lista-categorias"></div>
+    </div>
+  </div>
+
   <script src="app.js"></script>
   <script src="proveedores.js"></script>
   <script src="excel.js"></script>
+  <script src="categorias.js"></script>
   <script src="pin.js"></script>
   <script src="caja.js"></script>
   <script src="ticket.js"></script>

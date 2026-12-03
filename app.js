@@ -648,6 +648,7 @@ async function sincronizarTodo() {
 
     // 3. Proveedores y pedidos (si falla, no frena lo demás)
     try {
+      await bajarCategorias().catch(() => {});
       await descargarProveedores();
       if (permisos.pedidos) await sincronizarPedidos();
       if (permisos.caja) {
@@ -922,6 +923,7 @@ function abrirFormularioNuevo(codigoInicial = "") {
   document.getElementById("stock_minimo").value = 5;
   document.getElementById("codigo").value = codigoInicial;
   llenarSelectorProveedores("");
+  llenarSelectorCategorias("Almacén");
   setearVentaPorPeso(false);
   document.getElementById("btn-eliminar").classList.add("oculto");
   aplicarPermisosFormulario(true);
@@ -936,7 +938,7 @@ function abrirFormularioEditar(prod) {
   document.getElementById("codigo").value = prod.codigo;
   setearPreviewFoto(prod.foto_url || prod.foto || null);
   document.getElementById("nombre").value = prod.nombre;
-  document.getElementById("categoria").value = prod.categoria || "Almacén";
+  llenarSelectorCategorias(prod.categoria || "Almacén");
   document.getElementById("costo").value = prod.costo || "";
   document.getElementById("margen").value = prod.margen ?? 30;
   document.getElementById("precio_venta").value = prod.precio_venta;
@@ -1109,10 +1111,10 @@ function renderizarLista() {
           ${miniatura}
           <div class="card-info">
             <div class="card-titulo">${esc(p.nombre)}</div>
+            <div class="card-precio">$${Number(p.precio_venta).toLocaleString("es-UY", { maximumFractionDigits: 2 })}${p.venta_por_peso ? '<small>/kg</small>' : ""}</div>
             <div class="card-codigo">#${esc(p.codigo)} • ${esc(p.categoria)}</div>
           </div>
         </div>
-        <div class="card-precio">$${Number(p.precio_venta).toFixed(2)}${p.venta_por_peso ? '<small>/kg</small>' : ""}</div>
       </div>
       <div class="card-detalles">
         <span class="tag ${bajoStock ? "alerta-stock" : ""}">Stock: ${esc(formatoCantidad(p.stock, p))}</span>

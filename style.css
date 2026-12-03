@@ -1042,3 +1042,19 @@ body.vista-panel .contenedor { max-width: 1400px; }
   .ticket-total { margin-left: 0; }
   .btn-cobrar { width: 100%; }
 }
+
+/* Tarjeta de producto: el precio va debajo del nombre (no se sale del recuadro) */
+.card-titulo { overflow-wrap: anywhere; }
+.card-info .card-precio { margin: 2px 0; white-space: nowrap; }
+
+/* Categorías */
+#modal-categorias { z-index: 120; }
+.fila-categoria {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 10px 4px; border-bottom: 1px solid #eef2f7;
+}
+.acciones-categoria { display: flex; gap: 6px; }
+.acciones-categoria .btn-mini { background: var(--fondo); border: 1px solid var(--borde); color: var(--texto); }
+.acciones-categoria .btn-mini.peligro { color: var(--peligro); }
+#nueva-categoria { flex: 1; min-width: 0; padding: 11px 12px; font-size: 1rem; border: 1px solid var(--borde); border-radius: 8px; }
+#modal-categorias .input-con-boton { display: flex; gap: 8px; margin-bottom: 8px; }

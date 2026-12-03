@@ -538,7 +538,7 @@ function analizarFilas(filas) {
     // Texto: solo se cambia si la celda tiene algo
     const nombre = String(valor(fila, "nombre") ?? "").trim();
     if (nombre) p.nombre = nombre;
-    const cat = leerCategoria(valor(fila, "categoria"));
+    const cat = categoriaDesdeTexto(valor(fila, "categoria"));
     if (cat) p.categoria = cat;
     const notas = String(valor(fila, "notas") ?? "").trim();
     if (notas) p.notas = notas;

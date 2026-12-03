@@ -10,7 +10,8 @@ const CERRAR_VENTANA = {
   "modal-camara": () => cerrarCamara(),
   "modal-ficha": () => cerrarFicha(),
   "modal-proveedor": () => cerrarFormProveedor(null),
-  "modal-pedido": () => cerrarEditorPedido()
+  "modal-pedido": () => cerrarEditorPedido(),
+  "modal-categorias": () => cerrarCategorias()
 };
 
 function ventanaDeArriba() {

@@ -1,6 +1,6 @@
 // IMPORTANTE: con network-first ya no hace falta subir esta versión en cada
 // cambio, pero conviene hacerlo si cambiás la lista ARCHIVOS.
-const CACHE_NAME = "pos-almacen-v13";
+const CACHE_NAME = "pos-almacen-v14";
 const ARCHIVOS = [
   "./",
   "./index.html",
@@ -8,6 +8,7 @@ const ARCHIVOS = [
   "./app.js",
   "./proveedores.js",
   "./excel.js",
+  "./categorias.js",
   "./pin.js",
   "./caja.js",
   "./ticket.js",
