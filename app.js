@@ -8,6 +8,9 @@ function marcarColumnasScript15() {
   hayColumnasScript15 = true;
 }
 
+// Marca de "la app está abierta" en esta pestaña: se borra sola al cerrar la pestaña o la app
+const CLAVE_APP_ABIERTA = "pos_app_abierta";
+
 const SUPABASE_URL = "https://nakkgpxdalqtcegauesv.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_FEPHmCnIzLaijhSZgCWpBQ_tgtZC0IY";
 const BUCKET_FOTOS = "fotos-productos";
@@ -1654,6 +1657,7 @@ async function entrarALaApp() {
   }
 
   ocultarPantallasIngreso();
+  try { sessionStorage.setItem(CLAVE_APP_ABIERTA, sesion.user.id); } catch {}
   aplicarPermisosUI();
   await recargarDatos();
   sincronizarTodo();
@@ -1997,6 +2001,12 @@ function iniciarCiclos() {
 
   if (!sesion) {
     mostrarPantallaInicio();
+    return;
+  }
+  // Se volvió a abrir la app (o la pestaña) desde cero: si tiene PIN, lo pide.
+  // Recargar la página o pasar a otra app no cuenta: eso no borra la marca.
+  if (tienePinEnEsteDispositivo(sesion.user.id) && sessionStorage.getItem(CLAVE_APP_ABIERTA) !== sesion.user.id) {
+    mostrarPantallaPin();
     return;
   }
   await entrarALaApp();
