@@ -194,3 +194,15 @@ input:focus, select:focus, textarea:focus { outline-color: #bfdbfe; }
 .btn-caja-guardar.venta, .cabecera-venta { background: var(--verde-venta); }
 .cabecera-cuenta { background: var(--oscuro); }
 .panel-fiados { border: 1px solid #fcd34d; }
+
+/* Conectados ahora (abajo del menú, solo en la computadora) */
+.en-linea { display: none; }
+@media (min-width: 1000px) {
+  .en-linea:not(.oculto) { display: block; margin-top: auto; padding: 14px 8px 4px; border-top: 1px solid #334155; }
+}
+.en-linea-titulo { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8; margin-bottom: 8px; }
+.en-linea .item-sub { color: #94a3b8; font-size: 0.85rem; }
+.conectado { display: flex; align-items: center; gap: 8px; padding: 5px 0; color: #e2e8f0; font-size: 0.9rem; font-weight: 600; }
+.conectado small { color: #94a3b8; font-weight: 500; }
+.conectado-nombre { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.punto-verde { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.2); flex: none; }

@@ -1658,6 +1658,7 @@ async function entrarALaApp() {
   await recargarDatos();
   sincronizarTodo();
   iniciarCiclos();
+  if (typeof latidoPresencia === "function") latidoPresencia();
 }
 
 formLogin.addEventListener("submit", async (e) => {
