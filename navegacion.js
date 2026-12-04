@@ -109,3 +109,58 @@ window.addEventListener("popstate", () => {
     reservas = 0;
   }
 });
+
+// ==========================================
+// ATAJOS DE PESTAÑAS (F1 a F5) Y CURSOR LISTO PARA ESCRIBIR
+// ==========================================
+const TECLAS_PESTANAS = { F1: "caja", F2: "productos", F3: "proveedores", F4: "pedidos", F5: "panel" };
+const CAMPO_DE_VISTA = { caja: "ticket-codigo", productos: "input-buscar", proveedores: "buscar-proveedor" };
+// En celulares y tablets no se pone el cursor solo (abriría el teclado en pantalla)
+const hayTecladoFisico = window.matchMedia("(pointer: fine)").matches;
+
+// Muestra la tecla en cada pestaña (solo en la computadora)
+document.querySelectorAll(".pestana").forEach((b) => {
+  const tecla = Object.keys(TECLAS_PESTANAS).find((k) => TECLAS_PESTANAS[k] === b.dataset.vista);
+  if (tecla && hayTecladoFisico) b.insertAdjacentHTML("beforeend", ` <kbd class="tecla-pestana">${tecla}</kbd>`);
+});
+
+function enfocarVista(vista = vistaActual) {
+  if (!hayTecladoFisico || hayModalAbierto() || resolverDialogo) return;
+  const el = document.getElementById(CAMPO_DE_VISTA[vista]);
+  if (!el || el.offsetParent === null) return; // oculto (por ej. caja sin turno abierto)
+  el.focus({ preventScroll: true });
+}
+
+document.addEventListener("keydown", (e) => {
+  const vista = TECLAS_PESTANAS[e.key];
+  if (!vista) return;
+  e.preventDefault(); // F1 abre la ayuda del navegador y F5 recarga: acá cambian de pestaña
+  if (hayModalAbierto() || resolverDialogo) return;
+  const pestana = document.querySelector(`.pestana[data-vista="${vista}"]`);
+  const pestanas = document.getElementById("pestanas");
+  if (!pestana || pestana.classList.contains("oculto") || pestanas.classList.contains("oculto")) return;
+  pestana.click();
+});
+
+// Al cerrar cualquier ventana, el cursor vuelve al buscador de la pestaña
+// (solo si no quedó en otro campo)
+const observadorVentanas = new MutationObserver(() => {
+  setTimeout(() => {
+    const libre = !document.activeElement || document.activeElement === document.body;
+    if (libre) enfocarVista();
+  }, 50);
+});
+document.querySelectorAll(".modal").forEach((m) => observadorVentanas.observe(m, { attributes: true, attributeFilter: ["class"] }));
+
+// En la caja con el cursor en el buscador: Shift solo (sin escribir) = egreso
+let shiftSolo = false;
+document.getElementById("ticket-codigo").addEventListener("keydown", (e) => {
+  shiftSolo = e.key === "Shift" && !e.repeat;
+});
+document.getElementById("ticket-codigo").addEventListener("keyup", (e) => {
+  if (e.key === "Shift" && shiftSolo && !e.target.value) {
+    e.target.blur();
+    abrirEgreso();
+  }
+  shiftSolo = false;
+});

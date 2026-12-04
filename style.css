@@ -1068,3 +1068,6 @@ body.vista-panel .contenedor { max-width: 1400px; }
 .bloque-compra { background: #f0f9ff; border: 1px dashed #93c5fd; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
 .ayuda-compra { margin: 0 0 8px; font-size: 0.88rem; color: var(--gris); }
 .bloque-compra .dato-calculado { margin: 4px 0 0; font-weight: 700; }
+
+.tecla-pestana { font-family: inherit; font-size: 0.68rem; font-weight: 700; padding: 1px 5px; margin-left: 4px; border-radius: 4px; background: rgba(255,255,255,0.18); opacity: 0.8; vertical-align: middle; }
+.pestana.activa .tecla-pestana { background: rgba(0,0,0,0.12); }

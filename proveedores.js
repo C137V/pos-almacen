@@ -80,6 +80,7 @@ function cambiarVista(vista) {
   if (vista === "proveedores") renderizarProveedores();
   if (vista === "pedidos") renderizarPedidos();
   if (vista === "panel") cargarPanel();
+  if (typeof enfocarVista === "function") setTimeout(() => enfocarVista(vista), 30);
 }
 
 document.querySelectorAll(".pestana").forEach((b) =>
