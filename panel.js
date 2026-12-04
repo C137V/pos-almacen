@@ -249,7 +249,7 @@ function dibujarPanel() {
     ? `<table class="tabla-panel"><tr><th>Cierre</th><th>Quién</th><th>Debía haber</th><th>Contado</th><th>Diferencia</th></tr>` +
       lista.map((t) => {
         const dif = Number(t.diferencia || 0);
-        return `<tr><td>${esc(fechaHora(t.cerrado_en))}</td><td>${esc(t.cerrado_por_nombre || "")}</td><td>${fmt(t.esperado)}</td><td>${fmt(t.contado)}</td>
+        return `<tr><td>${esc(fechaHora(t.cerrado_en))}</td><td>${esc(t.cerrado_por_nombre || "")}${t.origen === "sistema_anterior" ? ' <span class="etiqueta-anterior">sist. anterior</span>' : ""}</td><td>${fmt(t.esperado)}</td><td>${fmt(t.contado)}</td>
           <td class="${dif < 0 ? "dif-falta" : dif > 0 ? "dif-sobra" : "dif-ok"}">${dif === 0 ? "✅ Cuadra" : dif < 0 ? `Faltaron ${fmt(-dif)}` : `Sobraron ${fmt(dif)}`}</td></tr>`;
       }).join("") +
       `<tr class="total"><td colspan="4">Diferencia acumulada</td><td>${totalDif === 0 ? "$0" : (totalDif < 0 ? "−" : "+") + fmt(Math.abs(totalDif))}</td></tr></table>`

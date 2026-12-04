@@ -1058,3 +1058,5 @@ body.vista-panel .contenedor { max-width: 1400px; }
 .acciones-categoria .btn-mini.peligro { color: var(--peligro); }
 #nueva-categoria { flex: 1; min-width: 0; padding: 11px 12px; font-size: 1rem; border: 1px solid var(--borde); border-radius: 8px; }
 #modal-categorias .input-con-boton { display: flex; gap: 8px; margin-bottom: 8px; }
+
+.etiqueta-anterior { font-size: 0.7rem; background: #e2e8f0; color: #475569; border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
