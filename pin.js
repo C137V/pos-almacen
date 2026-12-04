@@ -66,12 +66,13 @@ async function ofrecerPin() {
       texto: "4 números para entrar rápido en esta computadora, sin email ni contraseña.",
       textoSi: "Siguiente",
       textoNo: "Ahora no",
+      fijo: true,
       campo: { etiqueta: "PIN (4 números)", valor: "", tipo: "password", numerico: true, largo: 4 }
     });
     if (pin === null) return;
 
     if (!/^\d{4}$/.test(pin)) {
-      await dialogo({ icono: "⚠️", titulo: "Tienen que ser 4 números", soloAceptar: true });
+      await dialogo({ icono: "⚠️", titulo: "Tienen que ser 4 números", soloAceptar: true, fijo: true });
       continue;
     }
     // El PIN identifica a la persona: no puede repetirse en esta computadora
@@ -87,6 +88,8 @@ async function ofrecerPin() {
       icono: "🔢",
       titulo: "Repetí el PIN",
       textoSi: "Guardar PIN",
+      textoNo: "Cancelar",
+      fijo: true,
       campo: { etiqueta: "PIN otra vez", valor: "", tipo: "password", numerico: true, largo: 4 }
     });
     if (repetir === null) return;

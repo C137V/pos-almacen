@@ -38,7 +38,7 @@ function manejarAtras() {
 
   // 1) Una ventana de confirmación abierta: se cancela
   if (resolverDialogo) {
-    responderDialogo(false);
+    if (!dialogoFijo) responderDialogo(false);
     return true;
   }
   // 2) Cualquier otra ventana: se cierra la de más arriba

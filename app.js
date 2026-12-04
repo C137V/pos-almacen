@@ -1430,6 +1430,7 @@ function avisar(texto) {
 // Ventana propia para confirmar o avisar (en lugar de las del navegador).
 // Devuelve una promesa: true/false, o el texto escrito si se pidió un campo (null si cancela).
 let resolverDialogo = null;
+let dialogoFijo = false;
 
 function dialogo({
   titulo = "",
@@ -1440,8 +1441,10 @@ function dialogo({
   soloAceptar = false,
   peligro = false,
   campo = null, // { etiqueta, valor, generar: true, tipo: "password", numerico: true, largo: 4 }
-  textoTercero = "" // tercer botón opcional: devuelve "tercero"
+  textoTercero = "", // tercer botón opcional: devuelve "tercero"
+  fijo = false // true: no se cierra tocando afuera, con Escape ni con el botón atrás
 } = {}) {
+  dialogoFijo = fijo;
   const modal = document.getElementById("modal-dialogo");
   const btnSi = document.getElementById("dialogo-si");
   const btnNo = document.getElementById("dialogo-no");
@@ -1498,13 +1501,13 @@ document.getElementById("dialogo-tercero").addEventListener("click", () => {
   if (resolverDialogo) resolverDialogo("tercero");
 });
 document.getElementById("modal-dialogo").addEventListener("click", (e) => {
-  if (e.target.id === "modal-dialogo") responderDialogo(false);
+  if (e.target.id === "modal-dialogo" && !dialogoFijo) responderDialogo(false);
 });
 document.getElementById("dialogo-campo").addEventListener("keydown", (e) => {
   if (e.key === "Enter") { e.preventDefault(); responderDialogo(true); }
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && resolverDialogo) responderDialogo(false);
+  if (e.key === "Escape" && resolverDialogo && !dialogoFijo) responderDialogo(false);
 });
 
 // Contraseña fácil de dictar: palabra + 4 números (ej: "yerba4827")
@@ -1759,8 +1762,10 @@ async function cerrarSesion() {
       icono: "👋",
       titulo: "¿Cerrar sesión?",
       texto: "Para volver a entrar vas a necesitar tu email y contraseña.",
-      textoSi: "Cerrar sesión"
+      textoSi: "Cerrar sesión",
+      textoTercero: sesion && permisos.activo ? "🔢 Mejor ponerme un PIN" : ""
     });
+    if (salir === "tercero") return ofrecerPin();
     if (!salir) return;
   }
   await salirSinPreguntar();
