@@ -4,20 +4,23 @@
    colores, letra, menú, tarjetas y botones.
    ========================================================== */
 :root {
-  --primario: #4338ca;
-  --primario-oscuro: #3730a3;
-  --fondo: #f3f4fb;
+  /* Colores de siempre de la app */
+  --primario: #2563eb;
+  --primario-oscuro: #1d4ed8;
+  --fondo: #f1f5f9;
   --tarjeta: #ffffff;
-  --texto: #1e1b4b;
-  --gris: #5f5e86;
-  --borde: #e1e3f0;
-  --linea: #ecedf6;
-  --exito: #4338ca;      /* plata que entra = azul */
-  --alerta: #b45309;
-  --peligro: #e11d48;    /* egresos */
+  --texto: #0f172a;
+  --gris: #64748b;
+  --borde: #e2e8f0;
+  --linea: #eef2f7;
+  --exito: #16a34a;
+  --alerta: #d97706;
+  --peligro: #e11d48;
   --amarillo: #facc15;
-  --amarillo-suave: #fef3c7;
-  --sombra: 0 1px 2px rgba(30, 27, 75, 0.06), 0 8px 24px rgba(30, 27, 75, 0.05);
+  --amarillo-suave: #eff6ff;
+  --oscuro: #1e293b;
+  --verde-venta: #059669;
+  --sombra: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.05);
 }
 
 * { font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -79,7 +82,7 @@ body { background: var(--fondo); color: var(--texto); }
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
     padding: 6px 4px calc(8px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--borde); border-bottom: none;
-    box-shadow: 0 -4px 16px rgba(30, 27, 75, 0.06);
+    box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
     gap: 2px; overflow: visible;
   }
   .pestana { flex-direction: column; gap: 3px; font-size: 0.7rem; padding: 6px 2px; min-width: 0; }
@@ -93,7 +96,7 @@ body { background: var(--fondo); color: var(--texto); }
   border-radius: 16px;
   box-shadow: var(--sombra);
 }
-.card-producto:hover { box-shadow: 0 2px 4px rgba(30, 27, 75, 0.08), 0 12px 28px rgba(30, 27, 75, 0.08); }
+.card-producto:hover { box-shadow: 0 2px 4px rgba(15, 23, 42, 0.08), 0 12px 28px rgba(15, 23, 42, 0.08); }
 .card-precio { color: var(--primario); }
 .btn-primario { border-radius: 12px; font-weight: 700; }
 .btn-secundario { background: #fff; border-color: var(--borde); border-radius: 10px; }
@@ -135,8 +138,6 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #c7d2fe; border-c
 .cabecera-cuenta { background: var(--texto); }
 .panel-fiados { border: none; }
 
-.en-caja { background: #fff; color: var(--texto); box-shadow: var(--sombra); }
-.en-caja strong { color: var(--primario); }
 
 /* Computadora con menú: ticket grande a la izquierda, fiados y notas a la derecha */
 @media (min-width: 1000px) {
@@ -152,5 +153,44 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #c7d2fe; border-c
   body.con-menu .panel-fiados { grid-area: fiados; position: static; }
   body.con-menu .panel-notas { grid-area: notas; position: static; }
 }
-.filtro-btn { border-color: var(--borde); background: #fff; }
-.filtro-btn.activo { background: var(--primario); border-color: var(--primario); color: #fff; }
+
+/* ==========================================================
+   COLORES DE SIEMPRE sobre el diseño nuevo
+   ========================================================== */
+.topbar { background: var(--oscuro); color: #fff; border-bottom: none; }
+.topbar > div:first-child::before { background: var(--primario); color: #fff; }
+.subtexto { color: #94a3b8; }
+.btn-topbar { background: #334155; color: #fff; border-color: #334155; }
+.btn-topbar:hover { background: #475569; }
+.badge.online { background: #14532d; color: #86efac; }
+.badge.offline { background: #7f1d1d; color: #fca5a5; }
+.badge.pendiente { background: #78350f; color: #fde68a; }
+
+.pestanas { background: var(--oscuro); border-color: #334155; }
+.pestana { color: #cbd5e1; }
+.pestana:hover { background: #334155; }
+.pestana.activa { background: #fff; color: var(--oscuro); }
+.tecla-pestana { background: #334155; color: #cbd5e1; }
+.pestana.activa .tecla-pestana { background: var(--fondo); color: var(--oscuro); }
+@media (max-width: 699px) {
+  .pestana.activa { background: transparent; color: #fff; }
+  .pestana.activa svg { stroke: #60a5fa; }
+}
+
+.rapido { background: #eff6ff; border: 1px solid #bfdbfe; color: var(--primario-oscuro); }
+.rapido small { color: var(--gris); }
+.rapido.libre { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; }
+@keyframes lineaNuevaAzul { from { background: #dcfce7; } to { background: transparent; } }
+.ticket-escaner input:focus { outline: 2px solid #bfdbfe; }
+input:focus, select:focus, textarea:focus { outline-color: #bfdbfe; }
+
+.btn-cobrar { background: var(--exito); }
+.btn-cobrar:hover { background: #15803d; }
+.card-precio { color: var(--exito); }
+
+.btn-caja.venta { background: var(--verde-venta) !important; color: #fff; }
+.btn-caja.egreso { background: var(--peligro) !important; color: #fff; }
+.btn-caja small { background: rgba(0, 0, 0, 0.18); color: #fff; }
+.btn-caja-guardar.venta, .cabecera-venta { background: var(--verde-venta); }
+.cabecera-cuenta { background: var(--oscuro); }
+.panel-fiados { border: 1px solid #fcd34d; }
