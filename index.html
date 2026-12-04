@@ -704,6 +704,21 @@
           <!-- Bloque de Precios y Ganancia -->
           <div class="tarjeta-interna">
             <h4 id="titulo-precios">Precios y Ganancia (por unidad)</h4>
+            <!-- Si se compra por paquete: calcula solo el costo de cada unidad -->
+            <div id="bloque-compra" class="bloque-compra">
+              <p class="ayuda-compra">📦 ¿Lo comprás por paquete o caja? Poné lo que pagaste y cuánto trae (opcional)</p>
+              <div class="fila-doble">
+                <div class="campo">
+                  <label for="costo_paquete">Pagaste por el paquete ($)</label>
+                  <input type="number" id="costo_paquete" step="0.01" min="0" inputmode="decimal" placeholder="Ej: 150">
+                </div>
+                <div class="campo">
+                  <label for="unidades_compra" id="label-unidades-compra">¿Cuántas unidades trae?</label>
+                  <input type="number" id="unidades_compra" step="0.001" min="0" inputmode="decimal" placeholder="Ej: 25">
+                </div>
+              </div>
+              <p id="resumen-compra" class="dato-calculado"></p>
+            </div>
             <div class="fila-triple">
               <div class="campo">
                 <label for="costo" id="label-costo">Precio Costo ($)</label>
@@ -755,6 +770,12 @@
               </div>
             </div>
           </div>
+
+          <!-- Botón rápido en la caja -->
+          <label class="casilla-rapido">
+            <input type="checkbox" id="boton_rapido">
+            <span>⭐ Botón rápido en la caja <small>(para vender sin escanear: pan, velas, bizcochos...)</small></span>
+          </label>
 
           <!-- Notas -->
           <div class="campo">

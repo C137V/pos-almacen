@@ -1,6 +1,13 @@
 // ==========================================
 // CONFIGURACIÓN SUPABASE
 // ==========================================
+// Las columnas boton_rapido, costo_paquete y unidades_compra existen recién después del script 15
+let hayColumnasScript15 = localStorage.getItem("pos_columnas_15") === "si";
+function marcarColumnasScript15() {
+  if (!hayColumnasScript15) localStorage.setItem("pos_columnas_15", "si");
+  hayColumnasScript15 = true;
+}
+
 const SUPABASE_URL = "https://nakkgpxdalqtcegauesv.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_FEPHmCnIzLaijhSZgCWpBQ_tgtZC0IY";
 const BUCKET_FOTOS = "fotos-productos";
@@ -148,6 +155,10 @@ function guardarProductosRemotosEnLocal(productosRemotos, { completa = true, bor
           vencimiento: rem.vencimiento || null,
           proveedor_id: rem.proveedor_id || null,
           venta_por_peso: !!rem.venta_por_peso,
+          boton_rapido: !!rem.boton_rapido,
+          costo_paquete: rem.costo_paquete ?? null,
+          unidades_compra: rem.unidades_compra ?? null,
+          ...(("boton_rapido" in rem) ? (marcarColumnasScript15(), {}) : {}),
           notas: rem.notas || "",
           foto_url: rem.foto_url || null,
           foto: rem.foto_url || null,
@@ -428,6 +439,7 @@ async function upsertProductoSupabase(producto) {
   }
 
   const datosBasicos = {
+    ...(hayColumnasScript15 ? { boton_rapido: !!producto.boton_rapido } : {}),
     codigo: producto.codigo,
     nombre: producto.nombre,
     categoria: producto.categoria || "Almacén",
@@ -437,6 +449,7 @@ async function upsertProductoSupabase(producto) {
     foto_url: fotoUrlFinal
   };
   const datosPrecios = {
+    ...(hayColumnasScript15 ? { costo_paquete: producto.costo_paquete ?? null, unidades_compra: producto.unidades_compra ?? null } : {}),
     costo: producto.costo ?? 0,
     margen: producto.margen ?? 30,
     precio_venta: producto.precio_venta ?? 0,
@@ -791,6 +804,40 @@ function actualizarTextoPaquete() {
   }
 }
 
+// Costo del paquete ÷ lo que trae = costo de cada unidad (o de cada kilo)
+const inputCostoPaquete = document.getElementById("costo_paquete");
+const inputUnidadesCompra = document.getElementById("unidades_compra");
+const resumenCompra = document.getElementById("resumen-compra");
+
+function actualizarTextoCompra() {
+  const total = parseFloat(inputCostoPaquete.value) || 0;
+  const cant = parseFloat(inputUnidadesCompra.value) || 0;
+  const unidad = ventaPorPesoForm ? "kilo" : "unidad";
+  resumenCompra.textContent = total > 0 && cant > 0
+    ? `= cada ${unidad} te cuesta ${pesos(total / cant)}`
+    : "";
+}
+
+function calcularDesdePaquete() {
+  const total = parseFloat(inputCostoPaquete.value) || 0;
+  const cant = parseFloat(inputUnidadesCompra.value) || 0;
+  if (total > 0 && cant > 0) {
+    inputCosto.value = (Math.round((total / cant) * 100) / 100).toString();
+    calcularDesdeCostoOMargen();
+  }
+  actualizarTextoCompra();
+}
+inputCostoPaquete.addEventListener("input", calcularDesdePaquete);
+inputUnidadesCompra.addEventListener("input", calcularDesdePaquete);
+// Si se escribe el costo a mano, se olvida el cálculo por paquete
+inputCosto.addEventListener("input", () => {
+  if (inputCostoPaquete.value || inputUnidadesCompra.value) {
+    inputCostoPaquete.value = "";
+    inputUnidadesCompra.value = "";
+    actualizarTextoCompra();
+  }
+});
+
 inputCosto.addEventListener("input", calcularDesdeCostoOMargen);
 inputMargen.addEventListener("input", calcularDesdeCostoOMargen);
 inputPrecioVenta.addEventListener("input", calcularDesdePrecioVenta);
@@ -866,8 +913,9 @@ const modalProducto = document.getElementById("modal-producto");
 const formProducto = document.getElementById("form-producto");
 
 // Bloquea o esconde campos del formulario según lo que puede hacer cada persona
-const CAMPOS_BASICOS = ["codigo", "btn-escanear-form", "foto-producto", "btn-quitar-foto", "nombre", "categoria", "proveedor_id", "notas"];
-const CAMPOS_PRECIOS = ["costo", "margen", "precio_venta", "unidades_paquete", "precio_paquete"];
+const CAMPOS_BASICOS = ["codigo", "btn-escanear-form", "foto-producto", "btn-quitar-foto", "nombre", "categoria", "proveedor_id", "notas", "boton_rapido"];
+
+const CAMPOS_PRECIOS = ["costo_paquete", "unidades_compra", "costo", "margen", "precio_venta", "unidades_paquete", "precio_paquete"];
 const CAMPOS_STOCK = ["stock", "stock_minimo", "vencimiento"];
 
 function aplicarPermisosFormulario(esNuevo) {
@@ -884,6 +932,7 @@ function aplicarPermisosFormulario(esNuevo) {
   const verCostos = permisos.costos;
   document.getElementById("costo").closest(".campo").classList.toggle("oculto", !verCostos);
   document.getElementById("margen").closest(".campo").classList.toggle("oculto", !verCostos);
+  document.getElementById("bloque-compra").classList.toggle("oculto", !verCostos);
   document.getElementById("resumen-ganancia").classList.toggle("oculto", !verCostos);
 }
 
@@ -903,6 +952,8 @@ function setearVentaPorPeso(porPeso) {
   document.getElementById("label-stock-minimo").textContent = porPeso ? "Mínimo alerta (kg)" : "Stock mínimo alerta";
   // El "paquete cerrado" no aplica a lo que se vende por kilo
   document.getElementById("bloque-paquete").classList.toggle("oculto", porPeso);
+  document.getElementById("label-unidades-compra").textContent = porPeso ? "¿Cuántos kg trae?" : "¿Cuántas unidades trae?";
+  actualizarTextoCompra();
 }
 
 document.querySelectorAll("#selector-venta button").forEach((b) =>
@@ -924,6 +975,7 @@ function abrirFormularioNuevo(codigoInicial = "") {
   document.getElementById("codigo").value = codigoInicial;
   llenarSelectorProveedores("");
   llenarSelectorCategorias("Almacén");
+  document.getElementById("boton_rapido").checked = false;
   setearVentaPorPeso(false);
   document.getElementById("btn-eliminar").classList.add("oculto");
   aplicarPermisosFormulario(true);
@@ -942,6 +994,9 @@ function abrirFormularioEditar(prod) {
   document.getElementById("costo").value = prod.costo || "";
   document.getElementById("margen").value = prod.margen ?? 30;
   document.getElementById("precio_venta").value = prod.precio_venta;
+  inputCostoPaquete.value = prod.costo_paquete || "";
+  inputUnidadesCompra.value = prod.unidades_compra || "";
+  actualizarTextoCompra();
   document.getElementById("unidades_paquete").value = prod.unidades_paquete || "";
   document.getElementById("precio_paquete").value = prod.precio_paquete || "";
   document.getElementById("stock").value = prod.stock ?? 0;
@@ -949,6 +1004,7 @@ function abrirFormularioEditar(prod) {
   document.getElementById("vencimiento").value = prod.vencimiento || "";
   llenarSelectorProveedores(prod.proveedor_id || "");
   document.getElementById("notas").value = prod.notas || "";
+  document.getElementById("boton_rapido").checked = !!prod.boton_rapido;
   setearVentaPorPeso(!!prod.venta_por_peso);
 
   document.getElementById("btn-eliminar").classList.toggle("oculto", !permisos.borrar);
@@ -987,6 +1043,8 @@ formProducto.addEventListener("submit", async (e) => {
     foto_url: fotoActualBase64?.startsWith("http") ? fotoActualBase64 : (fotoActualBase64 ? (anterior?.foto_url || null) : null),
     nombre: document.getElementById("nombre").value.trim(),
     categoria: document.getElementById("categoria").value,
+    costo_paquete: parseFloat(inputCostoPaquete.value) || null,
+    unidades_compra: parseFloat(inputUnidadesCompra.value) || null,
     costo: parseFloat(document.getElementById("costo").value) || 0,
     margen: parseFloat(document.getElementById("margen").value) || 0,
     precio_venta: parseFloat(document.getElementById("precio_venta").value) || 0,
@@ -997,6 +1055,7 @@ formProducto.addEventListener("submit", async (e) => {
     vencimiento: document.getElementById("vencimiento").value || null,
     proveedor_id: document.getElementById("proveedor_id").value || null,
     venta_por_peso: ventaPorPesoForm,
+    boton_rapido: document.getElementById("boton_rapido").checked,
     notas: document.getElementById("notas").value.trim(),
     actualizado_en: new Date().toISOString()
   };

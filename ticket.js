@@ -186,9 +186,11 @@ async function editarLinea(linea) {
   renderizarTicket();
 }
 
-// Botones rápidos: productos sin código de barras (pan, bizcochos, verdura...)
-// Se arman solos: son los productos cuyo código no es un número de barras.
+// Botones rápidos: los productos marcados con ⭐ en su ficha.
+// Si todavía no se marcó ninguno, se muestran los que no tienen código de barras.
 function productosRapidos() {
+  const marcados = productosCache.filter((p) => p.boton_rapido);
+  if (marcados.length) return [...marcados].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   return productosCache
     .filter((p) => p.codigo && !/^\d{6,14}$/.test(p.codigo))
     .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"))
