@@ -1760,6 +1760,7 @@ document.getElementById("btn-revisar-aprobacion").addEventListener("click", asyn
 // además borra los datos guardados en el dispositivo.
 async function salirSinPreguntar(mensaje = "") {
   const token = sesion?.access_token;
+  if (typeof avisarMeVoy === "function") avisarMeVoy(token);
   if (token && navigator.onLine) {
     fetch(`${SUPABASE_URL}/auth/v1/logout`, {
       method: "POST",
@@ -1950,6 +1951,7 @@ document.getElementById("btn-usuarios").addEventListener("click", () => {
   if (!permisos.dueno) return;
   modalUsuarios.classList.remove("oculto");
   cargarUsuarios();
+  if (typeof actualizarConectados === "function") actualizarConectados();
 });
 document.getElementById("btn-cerrar-usuarios").addEventListener("click", () => modalUsuarios.classList.add("oculto"));
 

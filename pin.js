@@ -217,6 +217,7 @@ document.getElementById("btn-volver-pin").addEventListener("click", () => mostra
 
 // "Salir": cambiar de usuario (queda todo guardado) o cerrar del todo
 async function cambiarUsuario() {
+  if (typeof avisarMeVoy === "function") avisarMeVoy();
   guardarSesion(null);
   guardarPerfil(null);
   document.querySelectorAll(".modal").forEach((m) => {
