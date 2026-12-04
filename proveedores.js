@@ -57,6 +57,7 @@ function actualizarPestanas() {
   };
   Object.entries(ver).forEach(([v, si]) => nav.querySelector(`[data-vista="${v}"]`).classList.toggle("oculto", !si));
   nav.classList.toggle("oculto", Object.values(ver).filter(Boolean).length < 2);
+  document.body.classList.toggle("con-menu", !nav.classList.contains("oculto"));
 
   // Al entrar una persona nueva: empieza en la Caja si la puede usar
   const quien = sesion?.user?.id || null;

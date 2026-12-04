@@ -1,0 +1,156 @@
+/* ==========================================================
+   TEMA "AZUL Y AMARILLO" (opción C del diseño)
+   Va después de style.css y solo cambia la apariencia:
+   colores, letra, menú, tarjetas y botones.
+   ========================================================== */
+:root {
+  --primario: #4338ca;
+  --primario-oscuro: #3730a3;
+  --fondo: #f3f4fb;
+  --tarjeta: #ffffff;
+  --texto: #1e1b4b;
+  --gris: #5f5e86;
+  --borde: #e1e3f0;
+  --linea: #ecedf6;
+  --exito: #4338ca;      /* plata que entra = azul */
+  --alerta: #b45309;
+  --peligro: #e11d48;    /* egresos */
+  --amarillo: #facc15;
+  --amarillo-suave: #fef3c7;
+  --sombra: 0 1px 2px rgba(30, 27, 75, 0.06), 0 8px 24px rgba(30, 27, 75, 0.05);
+}
+
+* { font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
+body { background: var(--fondo); color: var(--texto); }
+
+/* ---------- Barra de arriba ---------- */
+.topbar {
+  background: #fff;
+  color: var(--texto);
+  border-bottom: 1px solid var(--borde);
+  padding: 12px 18px;
+}
+.topbar > div:first-child { display: flex; flex-direction: column; padding-left: 48px; position: relative; }
+.topbar > div:first-child::before {
+  content: "K";
+  position: absolute; left: 0; top: 50%; transform: translateY(-50%);
+  width: 38px; height: 38px; border-radius: 11px;
+  background: var(--amarillo); color: var(--texto);
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 18px;
+}
+.topbar h1 { font-size: 1.1rem; font-weight: 800; letter-spacing: -0.01em; }
+.subtexto { color: var(--gris); }
+.btn-topbar { background: #fff; color: var(--texto); border: 1px solid var(--borde); border-radius: 9px; padding: 7px 12px; font-weight: 700; }
+.btn-topbar:hover { background: var(--fondo); }
+.badge.online { background: #eef0ff; color: var(--primario); }
+.badge.offline { background: #ffe4e6; color: #9f1239; }
+.badge.pendiente { background: var(--amarillo-suave); color: #78350f; }
+
+/* ---------- Pestañas (celular y tablet: arriba, claras) ---------- */
+.pestanas { background: #fff; padding: 8px 10px; border-bottom: 1px solid var(--borde); }
+.pestana {
+  background: transparent; color: var(--gris);
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.pestana:hover { background: var(--fondo); }
+.pestana.activa { background: #eef0ff; color: var(--primario); }
+.pestana svg { flex: none; }
+.tecla-pestana { background: var(--fondo); color: var(--gris); opacity: 1; }
+.pestana.activa .tecla-pestana { background: #fff; color: var(--primario); }
+
+/* Computadora: menú a la izquierda */
+@media (min-width: 1000px) {
+  .pestanas {
+    position: fixed; left: 0; top: 63px; bottom: 0; width: 220px;
+    flex-direction: column; gap: 4px; padding: 16px 12px;
+    border-right: 1px solid var(--borde); border-bottom: none; overflow-y: auto; z-index: 5;
+  }
+  .pestana { flex: none; justify-content: flex-start; padding: 11px 12px; font-size: 0.95rem; }
+  .pestana .tecla-pestana { margin-left: auto; }
+  body.con-menu .contenedor { margin-left: 220px; }
+  body.con-menu .contenedor { max-width: none; padding: 24px 28px; }
+  body.con-menu.vista-caja .contenedor { max-width: none; }
+}
+
+/* Celular: menú abajo, al alcance del pulgar */
+@media (max-width: 699px) {
+  .pestanas {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    padding: 6px 4px calc(8px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--borde); border-bottom: none;
+    box-shadow: 0 -4px 16px rgba(30, 27, 75, 0.06);
+    gap: 2px; overflow: visible;
+  }
+  .pestana { flex-direction: column; gap: 3px; font-size: 0.7rem; padding: 6px 2px; min-width: 0; }
+  .pestana.activa { background: transparent; }
+  body.con-menu { padding-bottom: 86px; }
+}
+
+/* ---------- Tarjetas, ventanas y botones ---------- */
+.card-producto, .ticket, .panel-lateral, .modal-contenido, .tarjeta-proveedor, .tarjeta-pedido {
+  border: none;
+  border-radius: 16px;
+  box-shadow: var(--sombra);
+}
+.card-producto:hover { box-shadow: 0 2px 4px rgba(30, 27, 75, 0.08), 0 12px 28px rgba(30, 27, 75, 0.08); }
+.card-precio { color: var(--primario); }
+.btn-primario { border-radius: 12px; font-weight: 700; }
+.btn-secundario { background: #fff; border-color: var(--borde); border-radius: 10px; }
+.btn-secundario:hover { background: var(--fondo); }
+input, select, textarea { border-color: var(--borde); border-radius: 10px; }
+input:focus, select:focus, textarea:focus { outline: 2px solid #c7d2fe; border-color: var(--primario); }
+
+/* ---------- Caja ---------- */
+.ticket { padding: 16px; }
+.ticket-escaner input { border: none; background: var(--fondo); border-radius: 12px; height: 52px; }
+.ticket-escaner input:focus { outline: 2px solid #c7d2fe; background: #fff; }
+.ticket-escaner button { border-radius: 12px; }
+.rapido {
+  flex-direction: row; gap: 6px; align-items: baseline;
+  border: none; border-radius: 999px; padding: 9px 14px;
+  background: var(--amarillo-suave); color: #78350f;
+}
+.rapido small { color: #92651c; }
+.rapido.libre { background: #fff; border: 1px dashed #c7c9e0; color: var(--texto); }
+.linea-ticket { border-top-color: var(--linea); }
+.linea-ticket.nueva { animation: lineaNuevaAzul 1.2s ease; }
+@keyframes lineaNuevaAzul { from { background: #eef0ff; } to { background: transparent; } }
+.linea-cant button { border-color: var(--borde); }
+.ticket-pie { border-top-color: var(--texto); }
+.ticket-total strong { font-size: 2.2rem; letter-spacing: -0.02em; }
+.btn-cobrar { background: var(--primario); border-radius: 14px; font-weight: 800; padding: 16px 28px; }
+.btn-cobrar:hover { background: var(--primario-oscuro); }
+
+/* Venta por monto y egreso: tarjetas blancas (lo principal ahora es el ticket) */
+.btn-caja {
+  background: #fff !important; border: none !important; border-radius: 14px;
+  box-shadow: var(--sombra); padding: 16px; min-height: 0;
+}
+.btn-caja.venta { color: var(--primario); }
+.btn-caja.egreso { color: var(--peligro); }
+.btn-caja small { background: var(--fondo); color: var(--gris); opacity: 1; }
+.btn-caja-guardar.venta, .cabecera-venta { background: var(--primario); }
+.btn-caja-guardar.egreso, .cabecera-egreso { background: var(--peligro); }
+.cabecera-cuenta { background: var(--texto); }
+.panel-fiados { border: none; }
+
+.en-caja { background: #fff; color: var(--texto); box-shadow: var(--sombra); }
+.en-caja strong { color: var(--primario); }
+
+/* Computadora con menú: ticket grande a la izquierda, fiados y notas a la derecha */
+@media (min-width: 1000px) {
+  body.con-menu .caja-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-areas: "centro fiados" "centro notas";
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    gap: 18px;
+  }
+  body.con-menu .caja-centro { grid-area: centro; }
+  body.con-menu .panel-fiados { grid-area: fiados; position: static; }
+  body.con-menu .panel-notas { grid-area: notas; position: static; }
+}
+.filtro-btn { border-color: var(--borde); background: #fff; }
+.filtro-btn.activo { background: var(--primario); border-color: var(--primario); color: #fff; }
