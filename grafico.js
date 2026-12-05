@@ -71,6 +71,11 @@ async function traerAgrupado(r) {
   return mapa;
 }
 
+async function traerCierres(r) {
+  const filas = await bajarRango("turnos", "cerrado_en", r.desde, r.hasta, "cerrado_en,cerrado_por_nombre,contado,esperado,diferencia,estado");
+  return filas.filter((t) => t.estado === "cerrado" && t.cerrado_en);
+}
+
 // Arma las columnas (todos los días o meses del período, aunque no haya ventas)
 function columnasGrafico(modo, r, mapa) {
   const cols = [];
@@ -79,13 +84,15 @@ function columnasGrafico(modo, r, mapa) {
     for (let m = 0; m < 12; m++) {
       const d = new Date(r.desde.getFullYear(), m, 1);
       const v = mapa[isoDia(d)] || { ventas: 0, cantidad: 0, gastos: 0, descuentos: 0, medios: {} };
-      cols.push({ ...v, corto: MESES_CORTOS[m], largo: nombreMes(d), futuro: d > hoy, dias: new Date(d.getFullYear(), m + 1, 0).getDate() });
+      cols.push({ ...v, clave: isoDia(d), cierres: [], corto: MESES_CORTOS[m], largo: nombreMes(d), futuro: d > hoy, dias: new Date(d.getFullYear(), m + 1, 0).getDate() });
     }
   } else {
     for (let d = new Date(r.desde); d < r.hasta; d.setDate(d.getDate() + 1)) {
       const v = mapa[isoDia(d)] || { ventas: 0, cantidad: 0, gastos: 0, descuentos: 0, medios: {} };
       cols.push({
         ...v,
+        clave: isoDia(d),
+        cierres: [],
         corto: modo === "semana" ? DIAS_CORTOS[d.getDay()] : String(d.getDate()),
         arriba: modo === "semana" ? `${d.getDate()}/${d.getMonth() + 1}` : DIAS_CORTOS[d.getDay()].charAt(0),
         largo: `${DIAS[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}`,
@@ -107,8 +114,15 @@ async function cargarGrafico() {
   try {
     const r = rangoGrafico(grafico.modo, grafico.ancla);
     const rAnt = rangoGrafico(grafico.modo, moverAncla(grafico.modo, grafico.ancla, -1));
-    const [actual, anterior] = await Promise.all([traerAgrupado(r), traerAgrupado(rAnt)]);
+    const [actual, anterior, cierres] = await Promise.all([traerAgrupado(r), traerAgrupado(rAnt), traerCierres(r).catch(() => [])]);
     grafico.datos = columnasGrafico(grafico.modo, r, actual);
+    // Cierres de caja de cada día (o mes): lo que realmente había al cerrar
+    for (const t of cierres) {
+      const f = new Date(t.cerrado_en);
+      const clave = r.por === "mes" ? isoDia(new Date(f.getFullYear(), f.getMonth(), 1)) : isoDia(f);
+      const col = grafico.datos.find((c) => c.clave === clave);
+      if (col) col.cierres.push(t);
+    }
     // Comparación justa: si el período está en curso, se compara con el anterior
     // hasta el mismo punto (ej: los primeros 5 días de cada mes)
     const colsAnt = columnasGrafico(grafico.modo, rAnt, anterior);
@@ -167,7 +181,7 @@ function dibujarGrafico() {
       </button>`).join("") + `</div>`;
     cuerpo += `<div class="grafico-ejes modo-${grafico.modo}">` + cols.map((c) => `<span>${esc(c.corto)}${c.arriba && grafico.modo === "semana" ? `<small>${esc(c.arriba)}</small>` : ""}</span>`).join("") + `</div>`;
     const el = grafico.elegido !== null ? cols[grafico.elegido] : null;
-    cuerpo += el && (el.ventas || el.gastos)
+    cuerpo += el && (el.ventas || el.gastos || el.cierres.length)
       ? `<div class="grafico-detalle desglose">${htmlDesglose(el)}</div>`
       : `<p class="grafico-detalle">Pasá el cursor o tocá una barra para ver el desglose (efectivo, débito, MIDES...).</p>`;
   }
@@ -224,14 +238,38 @@ function htmlDesglose(c) {
     <div class="tip-sub">${c.cantidad} ventas${c.cantidad ? ` · ticket promedio ${fmt(Math.round(c.ventas / c.cantidad))}` : ""}</div>
     ${filas ? `<div class="tip-barra">${medios.map(([id, v]) => `<i style="width:${(v.total / c.ventas) * 100}%;background:${colorMedio(id)}"></i>`).join("")}</div>${filas}` : ""}
     ${c.descuentos ? `<div class="tip-fila otra"><span>Descuentos de tarjetas</span><strong>−${fmt(Math.round(c.descuentos))}</strong><small></small></div>` : ""}
-    <div class="tip-fila otra"><span>Gastos</span><strong class="rojo">${fmt(Math.round(c.gastos))}</strong><small></small></div>`;
+    <div class="tip-fila otra"><span>Gastos</span><strong class="rojo">${fmt(Math.round(c.gastos))}</strong><small></small></div>
+    ${htmlCierres(c)}`;
+}
+
+// Con cuánto cerró la caja: lo contado (plata real) contra lo que debía haber
+function htmlCierres(c) {
+  const lista = c.cierres || [];
+  if (!lista.length) return `<div class="tip-cierres"><div class="tip-sub">Sin cierre de caja${grafico.modo === "año" ? " este mes" : " este día"}</div></div>`;
+  const dif = (d) => {
+    const n = Math.round(Number(d) || 0);
+    return n === 0 ? `<span class="dif-ok">cuadró</span>` : `<span class="${n > 0 ? "dif-mas" : "dif-menos"}">${n > 0 ? "sobró" : "faltó"} ${fmt(Math.abs(n))}</span>`;
+  };
+  if (grafico.modo === "año") {
+    const totalDif = lista.reduce((s, t) => s + (Number(t.diferencia) || 0), 0);
+    return `<div class="tip-cierres"><div class="tip-cierres-titulo">💵 Cierres de caja</div>
+      <div class="tip-fila"><span>${lista.length} cierres</span><strong>${dif(totalDif)}</strong><small></small></div></div>`;
+  }
+  return `<div class="tip-cierres"><div class="tip-cierres-titulo">💵 Cierre de caja</div>` +
+    [...lista].sort((a, b) => a.cerrado_en.localeCompare(b.cerrado_en)).map((t) => {
+      const h = new Date(t.cerrado_en).toLocaleTimeString("es-UY", { hour: "2-digit", minute: "2-digit", hour12: false });
+      return `<div class="tip-cierre">
+        <div class="tip-fila"><span>${h} · ${esc(t.cerrado_por_nombre || "")}</span><strong>${fmt(Math.round(t.contado))}</strong><small></small></div>
+        <div class="tip-sub">debía haber ${fmt(Math.round(t.esperado))} · ${dif(t.diferencia)}</div>
+      </div>`;
+    }).join("") + `</div>`;
 }
 
 function mostrarTip(col) {
   const area = col.closest(".grafico-area");
   const tip = area.querySelector(".grafico-tip");
   const c = grafico.datos[Number(col.dataset.i)];
-  if (!c || c.futuro || (!c.ventas && !c.gastos)) { tip.classList.add("oculto"); return; }
+  if (!c || c.futuro || (!c.ventas && !c.gastos && !c.cierres.length)) { tip.classList.add("oculto"); return; }
   tip.innerHTML = htmlDesglose(c);
   tip.classList.remove("oculto");
   const a = area.getBoundingClientRect(), b = col.getBoundingClientRect();

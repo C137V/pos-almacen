@@ -1180,3 +1180,12 @@ body.vista-panel .contenedor { max-width: 1400px; }
 .tip-fila .rojo, .grafico-tip .rojo { color: #fda4af; }
 .grafico-detalle.desglose { background: #0f172a; color: #e2e8f0; border-radius: 12px; padding: 12px 14px; font-size: 0.85rem; max-width: 380px; }
 .grafico-detalle.desglose .tip-total strong, .grafico-detalle.desglose .tip-titulo { color: #fff; }
+
+.tip-cierres { border-top: 1px solid #334155; margin-top: 6px; padding-top: 6px; }
+.tip-cierres-titulo { font-weight: 800; color: #fff; margin-bottom: 2px; }
+.tip-cierre { padding: 2px 0; }
+.tip-cierre .tip-fila strong { color: #fff; font-size: 0.95rem; }
+.tip-cierre .tip-sub { margin-bottom: 2px; }
+.dif-ok { color: #86efac; font-weight: 700; }
+.dif-mas { color: #fde68a; font-weight: 700; }
+.dif-menos { color: #fda4af; font-weight: 700; }
