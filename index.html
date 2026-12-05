@@ -484,8 +484,13 @@
           <button type="button" id="btn-panel-actualizar" class="btn-mini">🔄 Actualizar</button>
         </div>
       </div>
+      <div id="panel-resumen-avisos"></div>
       <div id="panel-grafico"></div>
-      <div id="panel-contenido"></div>
+      <div id="panel-resumen"></div>
+      <details id="panel-contenido-detalle" class="panel-detalle-plegado">
+        <summary>📋 Más detalle y control: el día elegido, el mes, personas, cierres y fiados cancelados</summary>
+        <div id="panel-contenido"></div>
+      </details>
     </section>
 
     <!-- ===== VISTA PROVEEDORES ===== -->
@@ -899,6 +904,7 @@
   <script src="fiados.js"></script>
   <script src="panel.js"></script>
   <script src="grafico.js"></script>
+  <script src="panelnuevo.js"></script>
   <script src="navegacion.js"></script>
   <script src="presencia.js"></script>
 </body>

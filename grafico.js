@@ -46,18 +46,26 @@ async function traerAgrupado(r) {
   });
   const mapa = {};
   if (resp.ok) {
-    for (const f of await resp.json()) mapa[f.periodo] = { ventas: Number(f.ventas), cantidad: Number(f.cantidad), gastos: Number(f.gastos) };
+    for (const f of await resp.json()) {
+      const medios = {};
+      for (const [k, v] of Object.entries(f.por_medio || {})) medios[k] = { total: Number(v.total), cantidad: Number(v.cantidad) };
+      mapa[f.periodo] = { ventas: Number(f.ventas), cantidad: Number(f.cantidad), gastos: Number(f.gastos), descuentos: Number(f.descuentos || 0), medios };
+    }
     return mapa;
   }
   if (resp.status !== 404) await lanzarErrorRespuesta(resp, "Error leyendo el gráfico");
   // Sin el script 18: se suma acá (más lento para un año entero)
-  const movs = await bajarRango("movimientos", "fecha", r.desde, r.hasta, "fecha,tipo,categoria,monto,anulado");
+  const movs = await bajarRango("movimientos", "fecha", r.desde, r.hasta, "fecha,tipo,categoria,medio,monto,descuento,anulado");
   for (const m of movs) {
     if (m.anulado) continue;
     const f = new Date(m.fecha);
     const clave = r.por === "mes" ? isoDia(new Date(f.getFullYear(), f.getMonth(), 1)) : isoDia(f);
-    const c = (mapa[clave] = mapa[clave] || { ventas: 0, cantidad: 0, gastos: 0 });
-    if (m.tipo === "ingreso" && m.categoria !== "Cobro de Fiado") { c.ventas += Number(m.monto); c.cantidad++; }
+    const c = (mapa[clave] = mapa[clave] || { ventas: 0, cantidad: 0, gastos: 0, descuentos: 0, medios: {} });
+    if (m.tipo === "ingreso" && m.categoria !== "Cobro de Fiado") {
+      c.ventas += Number(m.monto); c.cantidad++; c.descuentos += Number(m.descuento || 0);
+      const md = (c.medios[m.medio] = c.medios[m.medio] || { total: 0, cantidad: 0 });
+      md.total += Number(m.monto); md.cantidad++;
+    }
     if (m.tipo === "egreso") c.gastos += Number(m.monto);
   }
   return mapa;
@@ -70,12 +78,12 @@ function columnasGrafico(modo, r, mapa) {
   if (r.por === "mes") {
     for (let m = 0; m < 12; m++) {
       const d = new Date(r.desde.getFullYear(), m, 1);
-      const v = mapa[isoDia(d)] || { ventas: 0, cantidad: 0, gastos: 0 };
+      const v = mapa[isoDia(d)] || { ventas: 0, cantidad: 0, gastos: 0, descuentos: 0, medios: {} };
       cols.push({ ...v, corto: MESES_CORTOS[m], largo: nombreMes(d), futuro: d > hoy, dias: new Date(d.getFullYear(), m + 1, 0).getDate() });
     }
   } else {
     for (let d = new Date(r.desde); d < r.hasta; d.setDate(d.getDate() + 1)) {
-      const v = mapa[isoDia(d)] || { ventas: 0, cantidad: 0, gastos: 0 };
+      const v = mapa[isoDia(d)] || { ventas: 0, cantidad: 0, gastos: 0, descuentos: 0, medios: {} };
       cols.push({
         ...v,
         corto: modo === "semana" ? DIAS_CORTOS[d.getDay()] : String(d.getDate()),
@@ -109,6 +117,7 @@ async function cargarGrafico() {
     grafico.anterior = colsAnt.slice(0, grafico.parcial ? transcurridas : colsAnt.length).reduce((s, x) => s + x.ventas, 0);
     grafico.rango = r;
     grafico.elegido = null;
+    if (typeof cargarPanelNuevo === "function") cargarPanelNuevo(r, grafico.modo);
   } catch (err) {
     grafico.datos = null;
     grafico.error = err instanceof TypeError ? "Sin conexión." : err.message;
@@ -150,7 +159,7 @@ function dibujarGrafico() {
     </div>`;
 
     const lineaProm = promedio > 0 ? `<div class="grafico-promedio" style="bottom:${(promedio / max) * 100}%"><span>prom. ${fmt(Math.round(promedio))}</span></div>` : "";
-    cuerpo += `<div class="grafico-area modo-${grafico.modo}">${lineaProm}` + cols.map((c, i) => `
+    cuerpo += `<div class="grafico-area modo-${grafico.modo}">${lineaProm}<div class="grafico-tip oculto" role="tooltip"></div>` + cols.map((c, i) => `
       <button type="button" class="grafico-col${c.futuro ? " futuro" : ""}${c.finde ? " finde" : ""}${c.esHoy ? " hoy" : ""}${grafico.elegido === i ? " elegido" : ""}" data-i="${i}"
         title="${esc(c.largo)}: ${fmt(c.ventas)}" aria-label="${esc(c.largo)}: ${fmt(c.ventas)}">
         ${grafico.modo !== "mes" && c.ventas > 0 ? `<em>${fmtCorto(c.ventas)}</em>` : ""}
@@ -158,9 +167,9 @@ function dibujarGrafico() {
       </button>`).join("") + `</div>`;
     cuerpo += `<div class="grafico-ejes modo-${grafico.modo}">` + cols.map((c) => `<span>${esc(c.corto)}${c.arriba && grafico.modo === "semana" ? `<small>${esc(c.arriba)}</small>` : ""}</span>`).join("") + `</div>`;
     const el = grafico.elegido !== null ? cols[grafico.elegido] : null;
-    cuerpo += `<p class="grafico-detalle">${el
-      ? `<strong>${esc(el.largo)}:</strong> ${fmt(el.ventas)} en ${el.cantidad} ventas${el.cantidad ? ` (ticket promedio ${fmt(Math.round(el.ventas / el.cantidad))})` : ""} · gastos ${fmt(el.gastos)}`
-      : "Tocá una barra para ver el detalle."}</p>`;
+    cuerpo += el && (el.ventas || el.gastos)
+      ? `<div class="grafico-detalle desglose">${htmlDesglose(el)}</div>`
+      : `<p class="grafico-detalle">Pasá el cursor o tocá una barra para ver el desglose (efectivo, débito, MIDES...).</p>`;
   }
 
   cont.innerHTML = `<div class="panel-caja grafico-ventas">
@@ -184,9 +193,52 @@ function dibujarGrafico() {
     grafico.ancla = moverAncla(grafico.modo, grafico.ancla, Number(b.dataset.paso)); cargarGrafico();
   }));
   cont.querySelector("[data-hoy]")?.addEventListener("click", () => { grafico.ancla = new Date(); cargarGrafico(); });
+  // Computadora: el desglose aparece al pasar el cursor
+  if (window.matchMedia("(hover: hover)").matches) {
+    cont.querySelectorAll(".grafico-col").forEach((b) => {
+      b.addEventListener("mouseenter", () => mostrarTip(b));
+      b.addEventListener("focus", () => mostrarTip(b));
+    });
+    cont.querySelector(".grafico-area")?.addEventListener("mouseleave", (e) => e.currentTarget.querySelector(".grafico-tip").classList.add("oculto"));
+  }
   cont.querySelectorAll(".grafico-col").forEach((b) => b.addEventListener("click", () => {
     const i = Number(b.dataset.i); grafico.elegido = grafico.elegido === i ? null : i; dibujarGrafico();
   }));
+}
+
+// Colores fijos por medio de pago
+const COLORES_MEDIO = { efectivo: "#16a34a", debito: "#2563eb", credito: "#f59e0b", mides: "#7c3aed", transferencia: "#0891b2" };
+function colorMedio(id) { return COLORES_MEDIO[id] || "#64748b"; }
+function nombreMedio(id) {
+  try { return medioPorId(id).nombre.replace(/^[^\p{L}]+/u, ""); } catch { return id; }
+}
+
+// Desglose de un día (o mes): total, medios de pago, descuentos y gastos
+function htmlDesglose(c) {
+  const medios = Object.entries(c.medios || {}).sort((a, b) => b[1].total - a[1].total);
+  const filas = medios.map(([id, v]) => `
+    <div class="tip-fila"><span><i style="background:${colorMedio(id)}"></i>${esc(nombreMedio(id))} <small>(${v.cantidad})</small></span>
+      <strong>${fmt(Math.round(v.total))}</strong><small>${c.ventas ? Math.round((v.total / c.ventas) * 100) : 0}%</small></div>`).join("");
+  return `<div class="tip-titulo">${esc(c.largo)}</div>
+    <div class="tip-total"><span>Ventas</span><strong>${fmt(Math.round(c.ventas))}</strong></div>
+    <div class="tip-sub">${c.cantidad} ventas${c.cantidad ? ` · ticket promedio ${fmt(Math.round(c.ventas / c.cantidad))}` : ""}</div>
+    ${filas ? `<div class="tip-barra">${medios.map(([id, v]) => `<i style="width:${(v.total / c.ventas) * 100}%;background:${colorMedio(id)}"></i>`).join("")}</div>${filas}` : ""}
+    ${c.descuentos ? `<div class="tip-fila otra"><span>Descuentos de tarjetas</span><strong>−${fmt(Math.round(c.descuentos))}</strong><small></small></div>` : ""}
+    <div class="tip-fila otra"><span>Gastos</span><strong class="rojo">${fmt(Math.round(c.gastos))}</strong><small></small></div>`;
+}
+
+function mostrarTip(col) {
+  const area = col.closest(".grafico-area");
+  const tip = area.querySelector(".grafico-tip");
+  const c = grafico.datos[Number(col.dataset.i)];
+  if (!c || c.futuro || (!c.ventas && !c.gastos)) { tip.classList.add("oculto"); return; }
+  tip.innerHTML = htmlDesglose(c);
+  tip.classList.remove("oculto");
+  const a = area.getBoundingClientRect(), b = col.getBoundingClientRect();
+  const ancho = tip.offsetWidth;
+  let x = b.left - a.left + b.width / 2 - ancho / 2;
+  x = Math.max(0, Math.min(x, a.width - ancho));
+  tip.style.left = x + "px";
 }
 
 // "$12.380" -> "12,4k" para que entre arriba de la barra
