@@ -1189,3 +1189,9 @@ body.vista-panel .contenedor { max-width: 1400px; }
 .dif-ok { color: #86efac; font-weight: 700; }
 .dif-mas { color: #fde68a; font-weight: 700; }
 .dif-menos { color: #fda4af; font-weight: 700; }
+/* El desglose de abajo (celular): los montos en blanco sobre el fondo oscuro */
+.grafico-detalle.desglose strong { color: #fff; }
+.grafico-detalle.desglose strong.rojo { color: #fda4af; }
+.grafico-detalle.desglose .dif-ok { color: #86efac; }
+.grafico-detalle.desglose .dif-mas { color: #fde68a; }
+.grafico-detalle.desglose .dif-menos { color: #fda4af; }
