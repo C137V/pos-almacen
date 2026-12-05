@@ -633,6 +633,19 @@
       <button class="filtro-btn activo" data-filtro="todos">Todos</button>
       <button class="filtro-btn" data-filtro="bajo-stock">Stock Bajo</button>
       <button class="filtro-btn" data-filtro="por-vencer">Próximos a Vencer</button>
+      <button class="filtro-btn nuevos oculto" data-filtro="nuevos" id="filtro-nuevos">✨ Nuevos</button>
+      <div class="filtros-selects">
+        <select id="filtro-categoria" aria-label="Categoría"><option value="">Todas las categorías</option></select>
+        <select id="orden-productos" aria-label="Ordenar">
+          <option value="nombre">Orden: nombre (A-Z)</option>
+          <option value="nuevos">Más nuevos primero</option>
+          <option value="viejos">Más viejos primero</option>
+          <option value="modificados">Modificados hace poco</option>
+          <option value="precio-menor">Precio: de menor a mayor</option>
+          <option value="precio-mayor">Precio: de mayor a menor</option>
+          <option value="stock-menor">Stock: de menor a mayor</option>
+        </select>
+      </div>
     </section>
 
     <!-- Contenedor de la cámara (se muestra solo al escanear) -->

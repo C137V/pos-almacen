@@ -165,7 +165,8 @@ function guardarProductosRemotosEnLocal(productosRemotos, { completa = true, bor
           notas: rem.notas || "",
           foto_url: rem.foto_url || null,
           foto: rem.foto_url || null,
-          actualizado_en: rem.actualizado_en || new Date().toISOString()
+          actualizado_en: rem.actualizado_en || new Date().toISOString(),
+          creado_en: rem.creado_en || null
         };
 
         const req = storeProd.put(prodLocal);
@@ -1063,7 +1064,9 @@ formProducto.addEventListener("submit", async (e) => {
     venta_por_peso: ventaPorPesoForm,
     boton_rapido: document.getElementById("boton_rapido").checked,
     notas: document.getElementById("notas").value.trim(),
-    actualizado_en: new Date().toISOString()
+    actualizado_en: new Date().toISOString(),
+    // Fecha de alta: la pone la nube (script 19); acá solo para verlo "nuevo" enseguida
+    creado_en: anterior?.creado_en || (idExistente ? null : new Date().toISOString())
   };
 
   await guardarProductoDB(producto, "UPSERT");
@@ -1113,10 +1116,30 @@ function sinTildes(s) {
   return String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
+// Producto "nuevo": cargado en las últimas 24 horas
+const HORAS_NUEVO = 24;
+function esNuevo(p) {
+  return !!p.creado_en && Date.now() - new Date(p.creado_en).getTime() < HORAS_NUEVO * 3600 * 1000;
+}
+
+const ORDENES_PRODUCTOS = {
+  nombre: (a, b) => a.nombre.localeCompare(b.nombre, "es"),
+  nuevos: (a, b) => (b.creado_en || "").localeCompare(a.creado_en || "") || ORDENES_PRODUCTOS.nombre(a, b),
+  viejos: (a, b) => (a.creado_en || "0").localeCompare(b.creado_en || "0") || ORDENES_PRODUCTOS.nombre(a, b),
+  modificados: (a, b) => (b.actualizado_en || "").localeCompare(a.actualizado_en || ""),
+  "precio-menor": (a, b) => a.precio_venta - b.precio_venta,
+  "precio-mayor": (a, b) => b.precio_venta - a.precio_venta,
+  "stock-menor": (a, b) => a.stock - b.stock
+};
+
 function obtenerFiltrados() {
   const texto = sinTildes(document.getElementById("input-buscar").value.trim());
+  const categoria = document.getElementById("filtro-categoria").value;
+  const orden = document.getElementById("orden-productos").value;
 
-  return productosCache.filter((p) => {
+  const lista = productosCache.filter((p) => {
+    if (categoria && p.categoria !== categoria) return false;
+    if (filtroActual === "nuevos" && !esNuevo(p)) return false;
     const coincideTexto =
       sinTildes(p.nombre).includes(texto) ||
       sinTildes(p.codigo).includes(texto) ||
@@ -1131,9 +1154,29 @@ function obtenerFiltrados() {
     }
     return true;
   });
+  lista.sort(ORDENES_PRODUCTOS[orden] || ORDENES_PRODUCTOS.nombre);
+  // En el orden normal, los productos nuevos del día van arriba de todo
+  if (orden === "nombre") lista.sort((a, b) => esNuevo(b) - esNuevo(a));
+  return lista;
+}
+
+// Lista de categorías del filtro y botón "Nuevos" (solo si hay)
+function actualizarFiltrosProductos() {
+  const sel = document.getElementById("filtro-categoria");
+  const actual = sel.value;
+  const cats = typeof categoriasParaElegir === "function" ? categoriasParaElegir() : [...new Set(productosCache.map((p) => p.categoria))].sort();
+  sel.innerHTML = `<option value="">Todas las categorías</option>` +
+    cats.map((c) => `<option value="${esc(c)}">${esc(c)} (${productosCache.filter((p) => p.categoria === c).length})</option>`).join("");
+  sel.value = cats.includes(actual) ? actual : "";
+  const nuevos = productosCache.filter(esNuevo).length;
+  const btn = document.getElementById("filtro-nuevos");
+  btn.classList.toggle("oculto", nuevos === 0);
+  btn.textContent = `✨ Nuevos (${nuevos})`;
+  if (!nuevos && filtroActual === "nuevos") document.querySelector('.filtro-btn[data-filtro="todos"]').click();
 }
 
 function renderizarLista() {
+  actualizarFiltrosProductos();
   const contenedor = document.getElementById("lista-productos");
   const filtrados = obtenerFiltrados();
 
@@ -1175,7 +1218,7 @@ function renderizarLista() {
         <div class="card-cuerpo">
           ${miniatura}
           <div class="card-info">
-            <div class="card-titulo">${esc(p.nombre)}</div>
+            <div class="card-titulo">${esNuevo(p) ? '<span class="tag-nuevo">✨ NUEVO</span> ' : ""}${esc(p.nombre)}</div>
             <div class="card-precio">$${Number(p.precio_venta).toLocaleString("es-UY", { maximumFractionDigits: 2 })}${p.venta_por_peso ? '<small>/kg</small>' : ""}</div>
             <div class="card-codigo">#${esc(p.codigo)} • ${esc(p.categoria)}</div>
           </div>
@@ -1192,6 +1235,9 @@ function renderizarLista() {
 }
 
 document.getElementById("input-buscar").addEventListener("input", renderizarLista);
+
+document.getElementById("filtro-categoria").addEventListener("change", renderizarLista);
+document.getElementById("orden-productos").addEventListener("change", renderizarLista);
 
 document.querySelectorAll(".filtro-btn").forEach((btn) => {
   btn.addEventListener("click", () => {

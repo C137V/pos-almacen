@@ -1119,3 +1119,12 @@ body.vista-panel .contenedor { max-width: 1400px; }
   .grafico-col em { font-size: 0.6rem; }
   .grafico-area.modo-año .grafico-col em { display: none; }
 }
+
+/* Filtros de productos: categoría, orden y nuevos */
+.filtros { flex-wrap: wrap; align-items: center; }
+.filtros-selects { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+.filtros-selects select { padding: 8px 10px; border: 1px solid var(--borde); border-radius: 10px; background: #fff; font-size: 0.9rem; max-width: 220px; }
+.filtro-btn.nuevos { border-color: #fcd34d; background: #fffbeb; color: #92400e; }
+.filtro-btn.nuevos.activo { background: #f59e0b; border-color: #f59e0b; color: #fff; }
+.tag-nuevo { display: inline-block; font-size: 0.68rem; font-weight: 800; background: #fef3c7; color: #92400e; border-radius: 6px; padding: 2px 6px; vertical-align: middle; letter-spacing: 0.02em; }
+@media (max-width: 600px) { .filtros-selects { margin-left: 0; width: 100%; } .filtros-selects select { flex: 1; max-width: none; } }
