@@ -35,6 +35,7 @@ async function bajarRango(tabla, campo, desde, hasta, select) {
 
 async function cargarPanel() {
   if (!permisos.dueno || panelCargando) return;
+  if (typeof cargarGrafico === "function") cargarGrafico();
   const input = document.getElementById("panel-fecha");
   if (!input.value) input.value = isoDia(new Date());
   const cont = document.getElementById("panel-contenido");
@@ -162,18 +163,7 @@ function dibujarPanel() {
   html += tarjetaKpi("Descuentos de tarjetas", "−" + fmt(descMes), `egresos del mes −${fmt(suma(mesActual.filter((x) => x.tipo === "egreso")))}`, "oscuro");
   html += `</div>`;
 
-  // Ventas por día del mes
-  const finMes = new Date(dia.getFullYear(), dia.getMonth() + 1, 0).getDate();
-  const ultimoDia = dia.getMonth() === hoy.getMonth() && dia.getFullYear() === hoy.getFullYear() ? Math.min(hoy.getDate(), finMes) : finMes;
-  const porDiaMes = [];
-  for (let i = 1; i <= ultimoDia; i++) {
-    const f = new Date(dia.getFullYear(), dia.getMonth(), i);
-    porDiaMes.push({ etiqueta: `${DIAS[f.getDay()].slice(0, 3)} ${i}`, valor: suma(ventasMes.filter((x) => x.f.getDate() === i)) });
-  }
-  const maxDia = Math.max(1, ...porDiaMes.map((x) => x.valor));
-  html += `<div class="panel-caja"><h4>📊 Ventas por día</h4><div class="columnas-dias">` +
-    porDiaMes.map((x) => `<div class="col-dia" title="${x.etiqueta}: ${fmt(x.valor)}"><div class="col-barra" style="height:${Math.round((x.valor / maxDia) * 100)}%"></div><span>${x.etiqueta.split(" ")[1]}</span></div>`).join("") +
-    `</div></div>`;
+  // (El gráfico de ventas por día ahora está arriba, en grafico.js, con semana / mes / año)
 
   // ---------- Ritmo del mes ----------
   const porDiaSemana = {}, fechasDiaSemana = {};

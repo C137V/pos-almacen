@@ -1071,3 +1071,51 @@ body.vista-panel .contenedor { max-width: 1400px; }
 
 .tecla-pestana { font-family: inherit; font-size: 0.68rem; font-weight: 700; padding: 1px 5px; margin-left: 4px; border-radius: 4px; background: rgba(255,255,255,0.18); opacity: 0.8; vertical-align: middle; }
 .pestana.activa .tecla-pestana { background: rgba(0,0,0,0.12); }
+
+/* ==========================================
+   GRÁFICO DE VENTAS DEL PANEL
+   ========================================== */
+.grafico-ventas { overflow: visible; }
+.grafico-cabecera { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.grafico-cabecera h4 { margin: 0; flex: 1; }
+.grafico-modos { display: flex; background: var(--fondo); border-radius: 10px; padding: 3px; }
+.grafico-modos button { border: 0; background: transparent; padding: 7px 16px; border-radius: 8px; font-weight: 700; color: var(--gris); cursor: pointer; font-size: 0.9rem; }
+.grafico-modos button.activo { background: #fff; color: var(--texto); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12); }
+.grafico-nav { display: flex; align-items: center; gap: 10px; margin: 12px 0; flex-wrap: wrap; }
+.grafico-nav strong { font-size: 1.05rem; min-width: 0; }
+.grafico-nav .btn-mini { font-size: 1.1rem; min-width: 38px; }
+.grafico-nav .btn-mini:disabled { opacity: 0.35; cursor: default; }
+.grafico-numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.grafico-numeros > div { background: var(--fondo); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; }
+.grafico-numeros span { font-size: 0.78rem; color: var(--gris); font-weight: 600; }
+.grafico-numeros strong { font-size: 1.25rem; }
+.grafico-numeros strong.rojo { color: #e11d48; }
+.grafico-numeros small { font-size: 0.75rem; color: var(--gris); }
+.grafico-numeros small.sube { color: #16a34a; font-weight: 700; }
+.grafico-numeros small.baja { color: #e11d48; font-weight: 700; }
+.grafico-area { position: relative; display: flex; align-items: flex-end; gap: 6px; height: 220px; border-bottom: 2px solid var(--borde); padding-top: 18px; }
+.grafico-area.modo-mes { gap: 3px; }
+.grafico-col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; background: none; border: 0; padding: 0; cursor: pointer; position: relative; }
+.grafico-col i { display: block; width: 100%; max-width: 56px; background: #2563eb; border-radius: 6px 6px 0 0; transition: height 0.3s ease; }
+.grafico-area.modo-mes .grafico-col i { border-radius: 3px 3px 0 0; }
+.grafico-col.finde i { background: #3b82f6; }
+.grafico-col.hoy i { background: #059669; }
+.grafico-col:hover i, .grafico-col.elegido i { background: #f59e0b; }
+.grafico-col.futuro { cursor: default; }
+.grafico-col em { font-style: normal; font-size: 0.72rem; font-weight: 700; color: var(--gris); margin-bottom: 3px; white-space: nowrap; }
+.grafico-promedio { position: absolute; left: 0; right: 0; border-top: 2px dashed #f59e0b; pointer-events: none; z-index: 1; }
+.grafico-promedio span { position: absolute; right: 0; top: -20px; font-size: 0.7rem; font-weight: 700; color: #b45309; background: #fff; padding: 0 4px; border-radius: 4px; }
+.grafico-ejes { display: flex; gap: 6px; margin-top: 6px; }
+.grafico-ejes.modo-mes { gap: 3px; }
+.grafico-ejes span { flex: 1; min-width: 0; text-align: center; font-size: 0.75rem; color: var(--gris); font-weight: 600; display: flex; flex-direction: column; }
+.grafico-ejes.modo-mes span { font-size: 0.62rem; }
+.grafico-ejes small { font-weight: 400; font-size: 0.68rem; }
+.grafico-detalle { margin: 12px 0 0; font-size: 0.9rem; color: var(--gris); min-height: 1.3em; }
+.grafico-detalle strong { color: var(--texto); }
+@media (max-width: 600px) {
+  .grafico-area { height: 180px; gap: 4px; }
+  .grafico-area.modo-mes, .grafico-ejes.modo-mes { gap: 1px; }
+  .grafico-ejes.modo-mes span:nth-child(even) { visibility: hidden; }
+  .grafico-col em { font-size: 0.6rem; }
+  .grafico-area.modo-año .grafico-col em { display: none; }
+}
