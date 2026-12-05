@@ -790,7 +790,7 @@ function actualizarTextoGanancia() {
 }
 
 function actualizarTextoPaquete() {
-  const unid = parseInt(inputUnidadesPaquete.value) || 0;
+  const unid = parseFloat(inputUnidadesPaquete.value) || 0;
   const precioPaq = parseFloat(inputPrecioPaquete.value) || 0;
   const precioUnit = parseFloat(inputPrecioVenta.value) || 0;
 
@@ -801,7 +801,7 @@ function actualizarTextoPaquete() {
       const ahorro = ((1 - unitarioEnPaquete / precioUnit) * 100).toFixed(1);
       extra = ahorro > 0 ? ` (${ahorro}% más barato que suelto)` : "";
     }
-    resumenPaquete.textContent = `Cada unidad en el paquete queda a $${unitarioEnPaquete.toFixed(2)}${extra}`;
+    resumenPaquete.textContent = `${ventaPorPesoForm ? "Cada kg" : "Cada unidad"} en el paquete queda a $${unitarioEnPaquete.toFixed(2)}${extra}`;
   } else {
     resumenPaquete.textContent = "";
   }
@@ -953,8 +953,11 @@ function setearVentaPorPeso(porPeso) {
   document.getElementById("label-precio").textContent = porPeso ? "Precio por kg ($) *" : "Precio Venta ($) *";
   document.getElementById("label-stock").textContent = porPeso ? "Stock actual (kg)" : "Stock actual (unid.)";
   document.getElementById("label-stock-minimo").textContent = porPeso ? "Mínimo alerta (kg)" : "Stock mínimo alerta";
-  // El "paquete cerrado" no aplica a lo que se vende por kilo
-  document.getElementById("bloque-paquete").classList.toggle("oculto", porPeso);
+  // Paquete cerrado: también para lo que va por kilo (ej: papas en bolsa de 2 kg)
+  document.getElementById("label-unidades-paquete").textContent = porPeso ? "Kg que trae el paquete" : "Unidades por paquete/bulto";
+  inputUnidadesPaquete.step = porPeso ? "0.001" : "1";
+  inputUnidadesPaquete.placeholder = porPeso ? "Ej: 2" : "Ej: 12";
+  actualizarTextoPaquete();
   document.getElementById("label-unidades-compra").textContent = porPeso ? "¿Cuántos kg trae?" : "¿Cuántas unidades trae?";
   actualizarTextoCompra();
 }
@@ -1051,8 +1054,8 @@ formProducto.addEventListener("submit", async (e) => {
     costo: parseFloat(document.getElementById("costo").value) || 0,
     margen: parseFloat(document.getElementById("margen").value) || 0,
     precio_venta: parseFloat(document.getElementById("precio_venta").value) || 0,
-    unidades_paquete: ventaPorPesoForm ? null : parseInt(document.getElementById("unidades_paquete").value) || null,
-    precio_paquete: ventaPorPesoForm ? null : parseFloat(document.getElementById("precio_paquete").value) || null,
+    unidades_paquete: parseFloat(document.getElementById("unidades_paquete").value) || null,
+    precio_paquete: parseFloat(document.getElementById("precio_paquete").value) || null,
     stock: parseFloat(document.getElementById("stock").value) || 0,
     stock_minimo: parseFloat(document.getElementById("stock_minimo").value) || 0,
     vencimiento: document.getElementById("vencimiento").value || null,

@@ -26,16 +26,18 @@ function itemsDelTicket() {
     producto_id: l.producto_id || null,
     codigo: l.codigo || "",
     nombre: l.nombre,
-    cantidad: l.cantidad,
+    // cantidad = lo que baja del stock (en paquetes: paquetes × lo que trae cada uno)
+    cantidad: l.paquete ? Math.round(l.cantidad * l.por_paquete * 1000) / 1000 : l.cantidad,
     precio: l.precio,
     subtotal: redondear(l.cantidad * l.precio),
-    por_kilo: !!l.por_kilo
+    por_kilo: !!l.por_kilo,
+    ...(l.paquete ? { paquetes: l.cantidad, por_paquete: l.por_paquete } : {})
   }));
 }
 
 function resumenTicket() {
   const enOrden = [...ticket].reverse(); // en el orden en que se escanearon
-  const partes = enOrden.slice(0, 3).map((l) => `${l.nombre} ${l.por_kilo ? cantidadTexto(l) : "×" + l.cantidad}`);
+  const partes = enOrden.slice(0, 3).map((l) => `${l.nombre}${l.paquete ? " (paq.)" : ""} ${l.por_kilo ? cantidadTexto(l) : "×" + l.cantidad}`);
   return partes.join(", ") + (ticket.length > 3 ? ` y ${ticket.length - 3} más` : "");
 }
 
@@ -90,10 +92,48 @@ async function pedirPrecio(nombre) {
 }
 
 // Agrega un producto (o suma 1 si ya estaba)
-async function agregarProductoAlTicket(prod) {
+function tienePaqueteCerrado(prod) {
+  return Number(prod.unidades_paquete) > 0 && Number(prod.precio_paquete) > 0;
+}
+
+function textoPaquete(prod) {
+  const n = Number(prod.unidades_paquete).toLocaleString("es-UY", { maximumFractionDigits: 3 });
+  return prod.venta_por_peso ? `Paquete ${n} kg` : `Paquete x${n}`;
+}
+
+// Paquete cerrado: una línea por paquetes (el stock baja lo que trae cada uno)
+function agregarPaqueteAlTicket(prod) {
+  const precio = redondear(Number(prod.precio_paquete));
+  const ya = ticket.find((l) => l.producto_id === prod.id && l.paquete);
+  if (ya) {
+    ya.cantidad += 1;
+    ticket = [ya, ...ticket.filter((l) => l !== ya)];
+  } else {
+    ticket.unshift({ id: nuevoId(), producto_id: prod.id, codigo: prod.codigo, nombre: prod.nombre, precio, cantidad: 1,
+      por_kilo: false, paquete: true, por_paquete: Number(prod.unidades_paquete), texto_paquete: textoPaquete(prod) });
+  }
+  guardarTicket();
+  renderizarTicket(prod.id);
+}
+
+// desdeEscaner: si es por kilo y se escaneó, es el paquete cerrado (lo suelto no tiene código)
+async function agregarProductoAlTicket(prod, desdeEscaner = false) {
   if (!caja.turno) {
     avisar("Primero abrí el turno.");
     return;
+  }
+  if (tienePaqueteCerrado(prod)) {
+    if (desdeEscaner && prod.venta_por_peso) return agregarPaqueteAlTicket(prod);
+    const r = await dialogo({
+      icono: "📦",
+      titulo: prod.nombre,
+      texto: "¿Se lleva el paquete cerrado o suelto?",
+      textoSi: `${textoPaquete(prod)} · ${fmt(prod.precio_paquete)}`,
+      textoTercero: prod.venta_por_peso ? `Suelto · ${fmt(prod.precio_venta)} el kg` : `Suelto · ${fmt(prod.precio_venta)} c/u`,
+      textoNo: "Cancelar"
+    });
+    if (r === true) return agregarPaqueteAlTicket(prod);
+    if (r !== "tercero") return;
   }
   let precio = redondear(Number(prod.precio_venta) || 0);
   if (!(precio > 0)) {
@@ -105,7 +145,7 @@ async function agregarProductoAlTicket(prod) {
     if (!kg) return;
     ticket.unshift({ id: nuevoId(), producto_id: prod.id, codigo: prod.codigo, nombre: prod.nombre, precio, cantidad: kg, por_kilo: true });
   } else {
-    const ya = ticket.find((l) => l.producto_id === prod.id && !l.por_kilo && l.precio === precio);
+    const ya = ticket.find((l) => l.producto_id === prod.id && !l.por_kilo && !l.paquete && l.precio === precio);
     if (ya) {
       ya.cantidad += 1;
       ticket = [ya, ...ticket.filter((l) => l !== ya)]; // lo último escaneado queda arriba
@@ -140,7 +180,7 @@ async function agregarCodigoAlTicket(codigo) {
   if (!codigo) return;
   const prod = productosCache.find((p) => p.codigo === codigo);
   if (prod) {
-    agregarProductoAlTicket(prod);
+    agregarProductoAlTicket(prod, true);
     return;
   }
   const r = await dialogo({
@@ -226,12 +266,13 @@ function renderizarTicket(resaltarId = null) {
     const fila = document.createElement("div");
     fila.className = "linea-ticket" + (resaltarId && l.producto_id === resaltarId ? " nueva" : "");
     const foto = prod?.foto_url ? `<img src="${esc(prod.foto_url)}" alt="">` : `<span class="sin-foto">${l.producto_id ? "📦" : "✍️"}</span>`;
-    const quedan = prod ? ` · quedan ${esc(formatoCantidad(Number(prod.stock) - (l.cantidad || 0), prod))}` : "";
+    const baja = l.paquete ? l.cantidad * l.por_paquete : (l.cantidad || 0);
+    const quedan = prod ? ` · quedan ${esc(formatoCantidad(Number(prod.stock) - baja, prod))}` : "";
     fila.innerHTML = `
       ${foto}
       <div class="linea-info">
         <strong>${esc(l.nombre)}</strong>
-        <div class="item-sub">${fmt(l.precio)}${l.por_kilo ? " el kg" : " c/u"}${quedan}</div>
+        <div class="item-sub">${l.paquete ? `📦 ${esc(l.texto_paquete)} · ${fmt(l.precio)} c/u` : `${fmt(l.precio)}${l.por_kilo ? " el kg" : " c/u"}`}${quedan}</div>
       </div>
       <div class="linea-cant">
         ${l.por_kilo
@@ -314,7 +355,7 @@ inputTicket.addEventListener("keydown", (e) => {
     return;
   }
   const exacto = productosCache.find((p) => p.codigo === valor);
-  if (exacto) { limpiarBuscadorTicket(); agregarProductoAlTicket(exacto); return; }
+  if (exacto) { limpiarBuscadorTicket(); agregarProductoAlTicket(exacto, true); return; }
   if (sugeridos.length === 1) { elegirSugerido(sugeridos[0]); return; }
   if (/^\d{4,}$/.test(valor)) { limpiarBuscadorTicket(); agregarCodigoAlTicket(valor); return; }
   if (!sugeridos.length) avisar("No encontré ese producto.");
