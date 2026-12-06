@@ -139,8 +139,9 @@ async function conInternet(accion) {
     dialogo({ icono: "📶", titulo: "Sin internet", texto: "Para cambiar las categorías hace falta conexión.", soloAceptar: true });
     return;
   }
+  const boton = document.activeElement?.tagName === "BUTTON" ? document.activeElement : document.getElementById("btn-agregar-categoria");
   try {
-    await accion();
+    await conRuedita(boton, accion);
   } catch (err) {
     dialogo({ icono: "❌", titulo: "No se pudo guardar", texto: err instanceof TypeError ? "Sin conexión a internet." : err.message, soloAceptar: true });
   }

@@ -1195,3 +1195,30 @@ body.vista-panel .contenedor { max-width: 1400px; }
 .grafico-detalle.desglose .dif-ok { color: #86efac; }
 .grafico-detalle.desglose .dif-mas { color: #fde68a; }
 .grafico-detalle.desglose .dif-menos { color: #fda4af; }
+
+/* ==========================================
+   EFECTOS DE LOS BOTONES
+   ========================================== */
+.btn-primario, .btn-secundario, .btn-caja, .btn-cobrar, .rapido, .btn-mini, .filtro-btn, .aviso-panel, .btn-topbar, .btn-caja-guardar {
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.2s ease;
+}
+@media (hover: hover) {
+  .btn-primario:hover:not(:disabled), .btn-secundario:hover:not(:disabled), .btn-caja:hover, .btn-cobrar:hover,
+  .rapido:hover, .btn-mini:hover:not(:disabled), .filtro-btn:hover, .aviso-panel:hover, .btn-topbar:hover, .btn-caja-guardar:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.14);
+  }
+}
+.btn-primario:active, .btn-secundario:active, .btn-caja:active, .btn-cobrar:active, .rapido:active,
+.btn-mini:active, .filtro-btn:active, .aviso-panel:active, .btn-topbar:active, .btn-caja-guardar:active {
+  transform: translateY(0) scale(0.96);
+  box-shadow: none;
+}
+.confirmado { background: #16a34a !important; color: #fff !important; }
+@keyframes sacudirAnim { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+.sacudir { animation: sacudirAnim 0.4s ease; border-color: #e11d48 !important; }
+@keyframes laterAnim { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+.late { animation: laterAnim 1.4s ease-in-out infinite; border-color: #f59e0b !important; }
+.ruedita { display: inline-block; width: 1em; height: 1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: girarAnim 0.7s linear infinite; vertical-align: -0.15em; }
+@keyframes girarAnim { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .late, .sacudir { animation: none; } }

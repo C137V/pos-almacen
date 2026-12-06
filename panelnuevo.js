@@ -29,7 +29,7 @@ async function avisosPanel() {
 
   const nombres = (lista, f) => lista.slice(0, 3).map(f).join(", ") + (lista.length > 3 ? ` y ${lista.length - 3} más` : "");
   const tarjeta = (n, color, titulo, detalle, accion) => `
-    <button type="button" class="aviso-panel" data-accion="${accion}">
+    <button type="button" class="aviso-panel${accion === "por-vencer" && n > 0 ? " late" : ""}" data-accion="${accion}">
       <strong style="color:${n ? color : "#16a34a"}">${n}</strong>
       <span class="aviso-titulo">${titulo}</span>
       <span class="aviso-detalle">${detalle}</span>

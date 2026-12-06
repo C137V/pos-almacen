@@ -74,7 +74,7 @@ async function pedirPeso(prod, valor = "") {
   });
   if (r === null || r === false) return null;
   const kg = leerPeso(r);
-  if (!kg) avisar("Ese peso no es válido.");
+  if (!kg) { avisar("Ese peso no es válido."); bip("error"); }
   return kg;
 }
 
@@ -114,6 +114,7 @@ function agregarPaqueteAlTicket(prod) {
   }
   guardarTicket();
   renderizarTicket(prod.id);
+  bip("ok");
 }
 
 // desdeEscaner: si es por kilo y se escaneó, es el paquete cerrado (lo suelto no tiene código)
@@ -155,6 +156,7 @@ async function agregarProductoAlTicket(prod, desdeEscaner = false) {
   }
   guardarTicket();
   renderizarTicket(prod.id);
+  bip("ok");
 }
 
 async function agregarMontoLibre(montoInicial = "") {
@@ -183,6 +185,7 @@ async function agregarCodigoAlTicket(codigo) {
     agregarProductoAlTicket(prod, true);
     return;
   }
+  bip("error");
   const r = await dialogo({
     icono: "⚠️",
     titulo: "Producto no cargado",
@@ -358,7 +361,7 @@ inputTicket.addEventListener("keydown", (e) => {
   if (exacto) { limpiarBuscadorTicket(); agregarProductoAlTicket(exacto, true); return; }
   if (sugeridos.length === 1) { elegirSugerido(sugeridos[0]); return; }
   if (/^\d{4,}$/.test(valor)) { limpiarBuscadorTicket(); agregarCodigoAlTicket(valor); return; }
-  if (!sugeridos.length) avisar("No encontré ese producto.");
+  if (!sugeridos.length) { avisar("No encontré ese producto."); sacudir(inputTicket); }
 });
 
 document.getElementById("btn-ticket-camara").addEventListener("click", () => abrirCamara("ticket"));

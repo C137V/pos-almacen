@@ -391,6 +391,7 @@ function guardarVenta() {
   if (!(monto > 0) && !ventaFiado) {
     avisar("Poné el monto de la venta.");
     irPasoVenta(1);
+    sacudir("venta-monto");
     return;
   }
   if (ventaFiado && ventaMedio === "fiado") {
@@ -456,6 +457,7 @@ function guardarVenta() {
   });
   modalVenta.classList.add("oculto");
   terminarVentaConTicket(items);
+  confirmarBoton("btn-venta", "Cobrado");
   const conFiado = fiado ? ` + fiado de ${fiado.cliente.nombre} ${fmt(fiado.saldo)} = ${fmt(total)}` : "";
   avisar(vuelto ? `✅ Venta de ${fmt(monto)}${conFiado}. Vuelto: ${fmt(vuelto)}` : `✅ Venta de ${fmt(monto)}${conFiado} (${medioPorId(ventaMedio).nombre}) guardada`);
 }
@@ -514,6 +516,7 @@ function guardarEgreso() {
   if (!(monto > 0)) {
     avisar("Poné el monto del egreso.");
     document.getElementById("egreso-monto").focus();
+    sacudir("egreso-monto");
     return;
   }
   const categoria = document.getElementById("egreso-categoria").value;
@@ -522,6 +525,7 @@ function guardarEgreso() {
   if (!detalle && !proveedorId) {
     avisar("Escribí a quién o para qué fue el pago.");
     document.getElementById("egreso-detalle").focus();
+    sacudir("egreso-detalle");
     return;
   }
   if (egresoOrigen === "caja" && permisos.dueno) {
@@ -530,6 +534,7 @@ function guardarEgreso() {
   }
   registrarMovimiento({ tipo: "egreso", categoria, medio: egresoOrigen, monto, neto: monto, proveedor_id: proveedorId, detalle });
   modalEgreso.classList.add("oculto");
+  confirmarBoton("btn-egreso", "Guardado");
   avisar(`✅ Egreso de ${fmt(monto)} (${ORIGENES[egresoOrigen]}) guardado`);
 }
 
@@ -1015,7 +1020,7 @@ document.addEventListener("keydown", (e) => {
       if (en === "venta-detalle" || en === "venta-categoria" || en === "venta-cliente" || pasoVenta === 3) { e.preventDefault(); guardarVenta(); return; }
       e.preventDefault();
       if (pasoVenta === 1) {
-        if (!(montoVenta() > 0) && !ventaFiado) { avisar("Poné el monto primero."); return; }
+        if (!(montoVenta() > 0) && !ventaFiado) { avisar("Poné el monto primero."); sacudir("venta-monto"); return; }
         irPasoVenta(2);
       } else if (pasoVenta === 2) {
         if (ventaMedio === "efectivo") irPasoVenta(3);
