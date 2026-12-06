@@ -113,7 +113,7 @@ window.addEventListener("popstate", () => {
 // ==========================================
 // ATAJOS DE PESTAÑAS (F1 a F5) Y CURSOR LISTO PARA ESCRIBIR
 // ==========================================
-const TECLAS_PESTANAS = { F1: "caja", F2: "productos", F3: "proveedores", F4: "pedidos", F5: "panel" };
+const TECLAS_PESTANAS = { F1: "caja", F2: "productos", F3: "proveedores", F4: "pedidos", F5: "panel", F6: "personal" };
 const CAMPO_DE_VISTA = { caja: "ticket-codigo", productos: "input-buscar", proveedores: "buscar-proveedor" };
 // En celulares y tablets no se pone el cursor solo (abriría el teclado en pantalla)
 const hayTecladoFisico = window.matchMedia("(pointer: fine)").matches;

@@ -125,6 +125,7 @@
     <button type="button" class="pestana" data-vista="proveedores"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="7" width="14" height="10" rx="1"/><path d="M15 10h4l3 3v4h-7"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Proveedores</span></button>
     <button type="button" class="pestana" data-vista="pedidos"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6M9 4a2 2 0 00-2 2H5v15h14V6h-2a2 2 0 00-2-2"/><path d="M9 12h6M9 16h4"/></svg><span>Pedidos</span></button>
     <button type="button" class="pestana" data-vista="panel"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Panel</span></button>
+    <button type="button" class="pestana" data-vista="personal"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0112 0v1"/><path d="M16 4.5a4 4 0 010 7M22 21v-1a6 6 0 00-4-5.6"/></svg><span>Personal</span></button>
       <div id="en-linea" class="en-linea oculto">
       <div class="en-linea-titulo">Conectados ahora</div>
       <div id="en-linea-lista"></div>
@@ -479,6 +480,11 @@
     </div>
 
     <!-- ===== VISTA PANEL (dueño) ===== -->
+    <section id="vista-personal" class="oculto">
+      <h2 class="titulo-vista">👥 Personal y sueldos</h2>
+      <div id="personal-contenido"></div>
+    </section>
+
     <section id="vista-panel" class="oculto">
       <div class="panel-barra">
         <div>
@@ -923,6 +929,7 @@
   <script src="ticket.js"></script>
   <script src="fiados.js"></script>
   <script src="sobres.js"></script>
+  <script src="personal.js"></script>
   <script src="panel.js"></script>
   <script src="grafico.js"></script>
   <script src="panelnuevo.js"></script>

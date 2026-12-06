@@ -704,6 +704,7 @@ async function sincronizarTodo() {
         await sincronizarCaja();
         await sincronizarFiados();
         if (typeof sincronizarSobres === "function") await sincronizarSobres().catch(() => {});
+        if (permisos.dueno && vistaActual === "personal" && typeof sincronizarPersonal === "function") await sincronizarPersonal().catch(() => {});
       }
     } catch (err) {
       if (err instanceof TypeError) throw err;
