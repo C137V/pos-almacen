@@ -1222,3 +1222,66 @@ body.vista-panel .contenedor { max-width: 1400px; }
 .ruedita { display: inline-block; width: 1em; height: 1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: girarAnim 0.7s linear infinite; vertical-align: -0.15em; }
 @keyframes girarAnim { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .late, .sacudir { animation: none; } }
+
+/* ==========================================
+   MEJORAS VISUALES
+   ========================================== */
+#dialogo-texto { white-space: pre-line; }
+
+/* Barrita de color por categoría */
+.card-producto { border-left: 5px solid var(--color-cat, transparent); }
+
+/* Fotos más grandes en el ticket */
+.linea-ticket { grid-template-columns: 64px 1fr auto auto 30px; }
+.linea-ticket img, .linea-ticket .sin-foto { width: 64px; height: 64px; border-radius: 10px; font-size: 1.6rem; }
+@media (max-width: 600px) {
+  .linea-ticket { grid-template-columns: 52px 1fr auto 26px; }
+  .linea-ticket img, .linea-ticket .sin-foto { width: 52px; height: 52px; }
+}
+
+/* Animación al agregar al ticket y "salto" del total */
+@keyframes entraLinea { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+.linea-ticket.nueva { animation: entraLinea 0.35s ease, lineaNueva 1.2s ease; }
+@keyframes saltoTotal { 0% { transform: scale(1); } 40% { transform: scale(1.18); color: #16a34a; } 100% { transform: scale(1); } }
+.salta { display: inline-block; animation: saltoTotal 0.45s ease; }
+
+/* Total grande para el cliente */
+.pantalla-cliente { position: fixed; inset: 0; z-index: 500; background: #0f172a; color: #fff; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 24px; padding: 32px; cursor: pointer; }
+.pc-lineas { width: min(640px, 100%); max-height: 40vh; overflow-y: auto; font-size: 1.3rem; color: #cbd5e1; }
+.pc-lineas div { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; border-bottom: 1px solid #1e293b; }
+.pc-lineas strong { color: #fff; }
+.pc-total { text-align: center; }
+.pc-total span { display: block; font-size: 1.6rem; color: #94a3b8; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; }
+.pc-total strong { font-size: clamp(4rem, 16vw, 10rem); line-height: 1; color: #4ade80; }
+.pc-ayuda { color: #64748b; font-size: 0.95rem; }
+
+/* ---------- MODO NOCHE ---------- */
+body.modo-noche { --fondo: #0b1220; --tarjeta: #131c2e; --texto: #e2e8f0; --gris: #94a3b8; --borde: #26344d; --linea: #1d2a40; background: #0b1220; color: #e2e8f0; }
+body.modo-noche .card-producto, body.modo-noche .ticket, body.modo-noche .modal-contenido, body.modo-noche .panel-caja,
+body.modo-noche .panel-lateral, body.modo-noche .aviso-panel, body.modo-noche .panel-detalle-plegado, body.modo-noche .item-lista,
+body.modo-noche .btn-secundario, body.modo-noche .filtro-btn, body.modo-noche .tarjeta-proveedor, body.modo-noche .tarjeta-pedido,
+body.modo-noche .linea-cant button, body.modo-noche .grafico-modos button.activo, body.modo-noche .resumen-dia, body.modo-noche .fila-categoria {
+  background: #131c2e; color: #e2e8f0; border-color: #26344d;
+}
+body.modo-noche input, body.modo-noche select, body.modo-noche textarea { background: #0f1729; color: #e2e8f0; border-color: #26344d; }
+body.modo-noche .ticket-escaner input { background: #0f1729; }
+body.modo-noche .grafico-numeros > div, body.modo-noche .grafico-modos, body.modo-noche .barra-gasto { background: #0f1729; }
+body.modo-noche .rapido { background: #172554; border-color: #1e3a8a; color: #bfdbfe; }
+body.modo-noche .rapido.libre { background: #3a2410; border-color: #7c2d12; color: #fed7aa; }
+body.modo-noche .item-sub, body.modo-noche .ayuda-panel, body.modo-noche small { color: #94a3b8; }
+body.modo-noche .card-titulo, body.modo-noche h2, body.modo-noche h3, body.modo-noche h4, body.modo-noche strong { color: inherit; }
+body.modo-noche .ticket-total strong, body.modo-noche .linea-subtotal { color: #f8fafc; }
+body.modo-noche .ticket-pie { border-top-color: #e2e8f0; }
+body.modo-noche .tabla-panel td { border-top-color: #1d2a40; }
+body.modo-noche .fila-plata, body.modo-noche .linea-ticket { border-top-color: #1d2a40; }
+body.modo-noche .grafico-promedio span { background: #131c2e; }
+body.modo-noche .modal { background: rgba(0, 0, 0, 0.6); }
+body.modo-noche .historial-caja { background: #131c2e; border-color: #26344d; }
+body.modo-noche .historial-cabecera { background: #0f1729; border-color: #26344d; }
+body.modo-noche .panel-fiados .lateral-cabecera { background: #2a2110; border-color: #5b4513; }
+body.modo-noche .panel-notas .lateral-cabecera { background: #0c2433; border-color: #164e63; }
+body.modo-noche .historial-cuenta { border-color: #26344d; }
+.card-producto { border-left: none; box-shadow: inset 5px 0 0 var(--color-cat, transparent), 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.05); padding-left: 18px; }
+body .pantalla-cliente .pc-total strong { color: #4ade80; }
+.card-producto.card-producto { box-shadow: inset 5px 0 0 var(--color-cat, transparent), 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.05); }
+body.modo-noche .linea-ticket.nueva { animation: entraLinea 0.35s ease; }

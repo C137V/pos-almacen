@@ -247,9 +247,11 @@ function itemsDeEstaVenta() {
 }
 
 function terminarVentaConTicket(items) {
+  sonidoCaja();
   if (!items.length) return;
   ajustarStockLocal(items, 1);
   vaciarTicket();
+  avisarStockBajo(items);
 }
 
 // Medios de la venta: los de la configuración + "Fiado" (se anota en la cuenta del cliente)

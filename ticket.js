@@ -300,7 +300,12 @@ function renderizarTicket(resaltarId = null) {
   document.getElementById("ticket-pie").classList.toggle("oculto", !hay);
   document.getElementById("ticket-vacio").classList.toggle("oculto", hay);
   const unidades = unidadesTicket();
-  document.getElementById("ticket-total").textContent = fmt(totalTicket());
+  const elTotal = document.getElementById("ticket-total");
+  const nuevoTotal = fmt(totalTicket());
+  if (elTotal.textContent !== nuevoTotal && hay) {
+    elTotal.classList.remove("salta"); void elTotal.offsetWidth; elTotal.classList.add("salta");
+  }
+  elTotal.textContent = nuevoTotal;
   document.getElementById("ticket-cuenta").textContent = `${unidades} artículo${unidades === 1 ? "" : "s"}`;
 }
 

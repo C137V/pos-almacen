@@ -1192,6 +1192,7 @@ function renderizarLista() {
   filtrados.forEach((p) => {
     const card = document.createElement("div");
     card.className = "card-producto";
+    card.style.setProperty("--color-cat", colorCategoria(p.categoria));
     card.onclick = () => abrirFicha(p);
 
     const bajoStock = p.stock <= p.stock_minimo;
@@ -1727,7 +1728,11 @@ async function entrarALaApp() {
   }
 
   ocultarPantallasIngreso();
+  // Bienvenida solo al entrar de verdad (PIN, login o abrir la app), no al recargar
+  let recienEntra = true;
+  try { recienEntra = sessionStorage.getItem(CLAVE_APP_ABIERTA) !== sesion.user.id; } catch {}
   try { sessionStorage.setItem(CLAVE_APP_ABIERTA, sesion.user.id); } catch {}
+  if (recienEntra) setTimeout(() => { if (typeof mostrarBienvenida === "function") mostrarBienvenida(); }, 1800);
   aplicarPermisosUI();
   await recargarDatos();
   sincronizarTodo();
