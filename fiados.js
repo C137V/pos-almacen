@@ -496,16 +496,24 @@ async function sincronizarFiados() {
 
   // 2) Cargos y pagos (los de quien está usando la app; los pagos, cuando su cobro ya está en la caja)
   const movsCaja = new Map(caja.movimientos.map((m) => [m.id, m]));
+  //    (también los de otras personas de este aparato, con su propio pase)
   const movs = fiadosDatos.movs.filter((m) => {
-    if (!m._pendiente || m.usuario_id !== sesion.user.id) return false;
+    if (!m._pendiente) return false;
     if (fiadosDatos.clientes.find((c) => c.id === m.cliente_id)?._pendiente) return false;
     const cobro = m.movimiento_id && movsCaja.get(m.movimiento_id);
     return !(cobro && cobro._pendiente);
   });
-  if (movs.length) {
-    const resp = await subir("fiados", movs.map(sinMarca), "ignore-duplicates");
-    if (!resp.ok) await lanzarErrorRespuesta(resp, "Error guardando fiados");
-    movs.forEach((m) => delete m._pendiente);
+  const fiadosPorUsuario = new Map();
+  movs.forEach((m) => fiadosPorUsuario.set(m.usuario_id, [...(fiadosPorUsuario.get(m.usuario_id) || []), m]));
+  for (const [usuarioId, lista] of fiadosPorUsuario) {
+    const headers = await headersDeUsuario(usuarioId, { "Content-Type": "application/json", Prefer: "resolution=ignore-duplicates,return=minimal" });
+    if (!headers) continue;
+    const resp = await fetch(`${SUPABASE_URL}/rest/v1/fiados?on_conflict=id`, { method: "POST", headers, body: JSON.stringify(lista.map(sinMarca)) });
+    if (!resp.ok) {
+      if (usuarioId === sesion.user.id) await lanzarErrorRespuesta(resp, "Error guardando fiados");
+      continue;
+    }
+    lista.forEach((m) => delete m._pendiente);
     guardarFiadosLocal();
   }
 

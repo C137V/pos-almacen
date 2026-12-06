@@ -123,13 +123,15 @@ function renderizarCaja() {
 
   const t = caja.turno;
   const r = resumenTurno(t);
+  const sinSubir = caja.movimientos.filter((m) => m._pendiente && !m.anulado).length;
   // El efectivo esperado lo ve solo el dueño (así el arqueo del empleado es "a ciegas")
   estado.innerHTML = `
     <div>
       <strong>Turno abierto</strong> por ${esc(t.abierto_por_nombre)} a las ${esc(horaCorta(t.abierto_en))}
       ${t._pendiente ? '<span class="tag">⏳ sin subir</span>' : ""}
     </div>
-    ${permisos.dueno ? `<div class="en-caja">💵 En caja: <strong>${fmt(r.esperado)}</strong> · Ventas: ${fmt(r.ventas)}</div>` : ""}`;
+    ${permisos.dueno ? `<div class="en-caja">💵 En caja: <strong>${fmt(r.esperado)}</strong> · Ventas: ${fmt(r.ventas)}</div>` : ""}
+    ${sinSubir ? `<div class="sin-subir">⏳ ${sinSubir} movimiento${sinSubir === 1 ? "" : "s"} de este aparato todavía no se subieron a la nube${navigator.onLine ? "" : " (sin internet)"}. Hasta que se suban, los otros aparatos no los ven.</div>` : ""}`;
 
   const infoFiados = (typeof fiadosDatos === "undefined" ? [] : fiadosDatos.movs)
     .filter((f) => f.tipo === "cancelado" && f.fecha >= t.abierto_en) // anotar un fiado no es movimiento de caja
@@ -922,25 +924,31 @@ async function sincronizarCaja() {
   }
   guardarCaja();
 
-  // 2) Subir movimientos (los de la persona que está usando la app)
-  const mios = caja.movimientos.filter((m) => m._pendiente && !m.anulado && m.usuario_id === sesion.user.id);
-  if (mios.length) {
+  // 2) Subir movimientos pendientes: los de quien usa la app y también los de otras
+  //    personas de este aparato (con su propio pase), así no quedan trabados
+  //    si se cambió de usuario con el PIN antes de que se subieran
+  const pendientesSubir = caja.movimientos.filter((m) => m._pendiente && !m.anulado);
+  const porUsuario = new Map();
+  pendientesSubir.forEach((m) => porUsuario.set(m.usuario_id, [...(porUsuario.get(m.usuario_id) || []), m]));
+  for (const [usuarioId, lista] of porUsuario) {
+    const headers = await headersDeUsuario(usuarioId, { "Content-Type": "application/json", Prefer: "resolution=ignore-duplicates,return=minimal" });
+    if (!headers) continue; // esa persona ya no está guardada en el aparato: se sube cuando vuelva a entrar
     const resp = await fetch(`${SUPABASE_URL}/rest/v1/movimientos?on_conflict=id`, {
       method: "POST",
-      headers: headersSupabase({ "Content-Type": "application/json", Prefer: "resolution=ignore-duplicates,return=minimal" }),
-      body: JSON.stringify(mios.map(datosMovParaNube))
+      headers,
+      body: JSON.stringify(lista.map(datosMovParaNube))
     });
     if (!resp.ok) {
       try {
         await lanzarErrorRespuesta(resp, "Error guardando movimientos");
       } catch (err) {
         if (err instanceof ErrorPermiso) {
-          caja.movimientos = caja.movimientos.filter((m) => !mios.includes(m));
-          avisar(`No se guardaron ${mios.length} movimiento(s): ${err.message}.`);
-        } else throw err;
+          caja.movimientos = caja.movimientos.filter((m) => !lista.includes(m));
+          avisar(`No se guardaron ${lista.length} movimiento(s): ${err.message}.`);
+        } else if (usuarioId === sesion.user.id) throw err;
       }
     } else {
-      mios.forEach((m) => (m._pendiente = false));
+      lista.forEach((m) => (m._pendiente = false));
     }
     guardarCaja();
   }

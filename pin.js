@@ -225,3 +225,23 @@ async function cambiarUsuario() {
   });
   mostrarPantallaInicio();
 }
+
+
+// Encabezados para subir a la nube algo que registró OTRA persona en este aparato
+// (por ejemplo, Paula vendió y antes de que se subiera cambiaron de usuario con el PIN).
+// Usa el pase guardado de esa persona; si venció, lo renueva.
+async function headersDeUsuario(id, extra = {}) {
+  if (id === sesion?.user?.id) return headersSupabase(extra);
+  const u = usuariosGuardados.find((x) => x.id === id);
+  if (!u?.sesion?.refresh_token) return null;
+  if (!u.sesion.expires_at || u.sesion.expires_at - Date.now() / 1000 < 120) {
+    try {
+      const d = await pedirAuth("token?grant_type=refresh_token", { refresh_token: u.sesion.refresh_token });
+      u.sesion = sesionDesdeRespuesta(d);
+      guardarUsuariosGuardados();
+    } catch {
+      return null;
+    }
+  }
+  return { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${u.sesion.access_token}`, ...extra };
+}
