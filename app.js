@@ -8,6 +8,38 @@ function marcarColumnasScript15() {
   hayColumnasScript15 = true;
 }
 
+// ---------- Volver a la app (celular): sincroniza y busca versión nueva ----------
+let registroSW = null;
+let ocultaDesde = 0;
+let recargaPendiente = false;
+
+function hayAlgoAMedioHacer() {
+  const ventanaAbierta = [...document.querySelectorAll(".modal")].some((m) => !m.classList.contains("oculto"));
+  return ventanaAbierta || (typeof resolverDialogo !== "undefined" && resolverDialogo);
+}
+
+function recargarCuandoSeaSeguro() {
+  if (!hayAlgoAMedioHacer()) { location.reload(); return; }
+  if (recargaPendiente) return;
+  recargaPendiente = true;
+  const espera = setInterval(() => {
+    if (!hayAlgoAMedioHacer()) { clearInterval(espera); location.reload(); }
+  }, 2000);
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { ocultaDesde = Date.now(); return; }
+  // Volvió a la app: datos al día enseguida
+  if (sesion && navigator.onLine && typeof sincronizarTodo === "function") sincronizarTodo();
+  // Si estuvo más de 1 minuto cerrada, se fija si hay una versión nueva de la app
+  if (ocultaDesde && Date.now() - ocultaDesde > 60 * 1000 && registroSW && navigator.onLine) {
+    registroSW.update().catch(() => {});
+  }
+});
+window.addEventListener("pageshow", (e) => {
+  if (e.persisted && sesion && navigator.onLine) sincronizarTodo();
+});
+
 // Marca de "la app está abierta" en esta pestaña: se borra sola al cerrar la pestaña o la app
 const CLAVE_APP_ABIERTA = "pos_app_abierta";
 
@@ -1727,14 +1759,15 @@ async function entrarALaApp() {
     return;
   }
 
-  ocultarPantallasIngreso();
   // Bienvenida solo al entrar de verdad (PIN, login o abrir la app), no al recargar
   let recienEntra = true;
   try { recienEntra = sessionStorage.getItem(CLAVE_APP_ABIERTA) !== sesion.user.id; } catch {}
   try { sessionStorage.setItem(CLAVE_APP_ABIERTA, sesion.user.id); } catch {}
-  if (recienEntra) setTimeout(() => { if (typeof mostrarBienvenida === "function") mostrarBienvenida(); }, 1800);
   aplicarPermisosUI();
-  await recargarDatos();
+  await recargarDatos(); // datos guardados en el aparato: es instantáneo
+  // La bienvenida aparece junto con la pantalla (no después)
+  if (recienEntra && typeof mostrarBienvenida === "function") mostrarBienvenida();
+  ocultarPantallasIngreso();
   sincronizarTodo();
   iniciarCiclos();
   if (typeof latidoPresencia === "function") latidoPresencia();
@@ -2067,7 +2100,14 @@ function iniciarCiclos() {
 (async function init() {
   await iniciarDB();
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+    navigator.serviceWorker.register("sw.js").then((reg) => { registroSW = reg; }).catch(() => {});
+    // Cuando se instala una versión nueva de la app, se recarga sola
+    // (si no hay nada a medio hacer: ventana abierta o formulario)
+    const habiaVersion = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!habiaVersion) return; // primera instalación: no hace falta
+      recargarCuandoSeaSeguro();
+    });
   }
 
   // Recuperar la sesión guardada en este dispositivo (así no hay que ingresar cada vez)
