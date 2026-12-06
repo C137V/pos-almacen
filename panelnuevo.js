@@ -145,6 +145,8 @@ async function seccionPlata() {
     ${fila("Por cobrar de tarjetas", tarjetas === null ? "—" : fmt(Math.round(tarjetas)), "aprox., crédito 27 días y débito 5")}
     ${fila("Fiados en la calle", fmt(Math.round(fiados.reduce((s, x) => s + x, 0))), `${fiados.length} cliente${fiados.length === 1 ? "" : "s"}`, "ambar")}
     ${fila("En caja ahora", enCaja === null ? "Sin turno" : fmt(Math.round(enCaja)), "efectivo")}
+    ${typeof sobresDisponibles === "function" && sobresDisponibles() ? sobresActivos().map((s) => fila(`💼 ${esc(s.nombre)}`, fmt(Math.round(saldoSobre(s.id))),
+      esPrestamo(s) ? `faltan ${fmt(Math.max(0, Number(s.meta_total) - pagadoDeSobre(s.id)))} de la deuda` : "sobre")).join("") : ""}
   </div>`;
 }
 

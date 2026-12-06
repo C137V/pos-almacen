@@ -1291,3 +1291,30 @@ body.modo-noche .linea-ticket.nueva { animation: entraLinea 0.35s ease; }
 
 .sin-subir { margin-top: 8px; background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; border-radius: 10px; padding: 8px 12px; font-size: 0.85rem; }
 body.modo-noche .sin-subir { background: #2a2110; border-color: #5b4513; color: #fde68a; }
+
+/* ==========================================
+   SOBRES
+   ========================================== */
+.modal-chico { max-width: 460px; }
+.lista-separar { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.fila-separar { display: grid; grid-template-columns: 24px 1fr 120px; align-items: center; gap: 10px; padding: 10px 12px; background: var(--fondo); border-radius: 10px; font-weight: 700; }
+.fila-separar input[type=checkbox] { width: 20px; height: 20px; }
+.fila-separar input[type=number] { padding: 8px 10px; border: 1px solid var(--borde); border-radius: 8px; font-size: 1rem; text-align: right; }
+.total-separar { margin: 8px 0 14px; color: var(--gris); }
+.total-separar strong { color: var(--texto); }
+.total-separar .rojo, .rojo { color: #e11d48 !important; }
+.verde { color: #16a34a; }
+.total-sobres { font-size: 1rem; margin-bottom: 12px; }
+.tarjeta-sobre { border: 1px solid var(--borde); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+.sobre-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.sobre-saldo { font-size: 1.5rem; font-weight: 800; }
+.sobre-acciones { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.sobre-historial { margin-top: 10px; border-top: 1px solid var(--linea, #eef2f7); padding-top: 6px; }
+.fila-sobre-mov { display: flex; justify-content: space-between; gap: 10px; font-size: 0.85rem; padding: 4px 0; }
+.fila-sobre-mov small { color: var(--gris); }
+.prestamo-avance { margin-top: 10px; }
+.barra-prestamo { height: 10px; background: var(--fondo); border-radius: 999px; overflow: hidden; margin-bottom: 4px; }
+.barra-prestamo i { display: block; height: 100%; background: #16a34a; border-radius: 999px; }
+.fila-cuenta { display: grid; grid-template-columns: 1fr 110px 36px; gap: 6px; margin-bottom: 6px; }
+.fila-cuenta input { padding: 9px 10px; border: 1px solid var(--borde); border-radius: 8px; font-size: 0.95rem; min-width: 0; }
+body.modo-noche .tarjeta-sobre, body.modo-noche .fila-separar { border-color: #26344d; background: #131c2e; }

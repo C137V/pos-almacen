@@ -703,6 +703,7 @@ async function sincronizarTodo() {
       if (permisos.caja) {
         await sincronizarCaja();
         await sincronizarFiados();
+        if (typeof sincronizarSobres === "function") await sincronizarSobres().catch(() => {});
       }
     } catch (err) {
       if (err instanceof TypeError) throw err;

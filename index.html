@@ -190,6 +190,7 @@
         </div>
         <div class="botones-fila">
           <button type="button" id="btn-cerrar-turno" class="btn-secundario">🔒 Cerrar turno / Arqueo</button>
+          <button type="button" id="btn-sobres" class="btn-secundario">💼 Sobres</button>
           <button type="button" id="btn-config-caja" class="btn-secundario oculto">⚙️ Configuración</button>
         </div>
         <div class="historial-caja">
@@ -900,6 +901,18 @@
     </div>
   </div>
 
+  <!-- Sobres: Fondo, Cuentas, Préstamo -->
+  <div id="modal-sobres" class="modal oculto">
+    <div class="modal-contenido">
+      <div class="modal-header">
+        <h2>💼 Sobres</h2>
+        <button type="button" id="btn-cerrar-sobres" class="btn-cerrar">✕</button>
+      </div>
+      <p class="ayuda-panel">La plata que se separa al cerrar cada turno. No es un gasto del almacén: solo cambia de lugar.</p>
+      <div id="lista-sobres"></div>
+    </div>
+  </div>
+
   <script src="app.js"></script>
   <script src="proveedores.js"></script>
   <script src="excel.js"></script>
@@ -909,6 +922,7 @@
   <script src="caja.js"></script>
   <script src="ticket.js"></script>
   <script src="fiados.js"></script>
+  <script src="sobres.js"></script>
   <script src="panel.js"></script>
   <script src="grafico.js"></script>
   <script src="panelnuevo.js"></script>

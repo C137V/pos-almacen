@@ -112,11 +112,11 @@ function renderizarCaja() {
 
   if (!abierta) {
     estado.innerHTML = "";
-    const inicial = caja.ultimoCierre ? caja.ultimoCierre.contado : caja.config.fondo_inicial;
+    const inicial = caja.ultimoCierre ? quedoEnCaja(caja.ultimoCierre) : caja.config.fondo_inicial;
     const input = document.getElementById("caja-inicial");
     if (document.activeElement !== input) input.value = redondear(inicial);
     document.getElementById("caja-ultimo-cierre").textContent = caja.ultimoCierre
-      ? `Último cierre: ${caja.ultimoCierre.cerrado_por_nombre || ""} el ${new Date(caja.ultimoCierre.cerrado_en).toLocaleString("es-UY", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}, quedaron ${fmt(caja.ultimoCierre.contado)} en la caja.`
+      ? `Último cierre: ${caja.ultimoCierre.cerrado_por_nombre || ""} el ${new Date(caja.ultimoCierre.cerrado_en).toLocaleString("es-UY", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}, quedaron ${fmt(quedoEnCaja(caja.ultimoCierre))} en la caja${Number(caja.ultimoCierre.separado) > 0 ? ` (se contaron ${fmt(caja.ultimoCierre.contado)} y se separaron ${fmt(caja.ultimoCierre.separado)} para los sobres)` : ""}.`
       : "Todavía no hay cierres anteriores en este dispositivo.";
     return;
   }
@@ -666,7 +666,10 @@ async function confirmarCierre() {
     return;
   }
 
-  // 2) Recién ahora se cierra el turno
+  // 2) Separar la plata de los sobres (Fondo, Cuentas, Préstamo...)
+  const separado = typeof separarAlCerrar === "function" ? await separarAlCerrar(t.id, contado) : 0;
+
+  // 3) Recién ahora se cierra el turno
   const cerrado = {
     ...t,
     estado: "cerrado",
@@ -676,12 +679,13 @@ async function confirmarCierre() {
     esperado: r.esperado,
     contado,
     diferencia,
+    separado,
     resumen: r
   };
   delete cerrado._pendiente;
   caja.turnosPendientes = caja.turnosPendientes.filter((x) => x.id !== t.id);
   caja.turnosPendientes.push(cerrado);
-  caja.ultimoCierre = { contado, cerrado_en: cerrado.cerrado_en, cerrado_por_nombre: cerrado.cerrado_por_nombre };
+  caja.ultimoCierre = { contado, separado, cerrado_en: cerrado.cerrado_en, cerrado_por_nombre: cerrado.cerrado_por_nombre };
   caja.turno = null;
   // Los movimientos ya subidos de ese turno no hace falta guardarlos más en el dispositivo
   caja.movimientos = caja.movimientos.filter((m) => (m._pendiente && !m.anulado) || m.turno_id !== t.id);
@@ -692,11 +696,11 @@ async function confirmarCierre() {
   const seguir = await dialogo({
     icono: "✅",
     titulo: "Turno cerrado",
-    texto: `${resultado}\n\n¿Abrir el siguiente turno con ${fmt(contado)}?`,
+    texto: `${resultado}${separado ? `\n💼 Separado para los sobres: ${fmt(separado)}` : ""}\n\n¿Abrir el siguiente turno con ${fmt(contado - separado)}?`,
     textoSi: "Abrir siguiente turno",
     textoNo: "Dejar la caja cerrada"
   });
-  if (seguir) abrirTurno(contado);
+  if (seguir) abrirTurno(contado - separado);
 }
 
 document.getElementById("btn-confirmar-cierre").addEventListener("click", confirmarCierre);
@@ -872,7 +876,14 @@ document.getElementById("btn-guardar-config").addEventListener("click", async ()
 // ==========================================
 function datosTurnoParaNube(t) {
   const { _pendiente, ...resto } = t;
+  // La columna "separado" existe recién con el script 21
+  if (typeof sobresDisponibles !== "function" || !sobresDisponibles()) delete resto.separado;
   return resto;
+}
+
+// Lo que quedó en la caja después de un cierre (lo contado menos lo separado)
+function quedoEnCaja(cierre) {
+  return redondear(Number(cierre.contado) - (Number(cierre.separado) || 0));
 }
 
 function datosMovParaNube(m) {
@@ -964,11 +975,11 @@ async function sincronizarCaja() {
     caja.turno = null; // lo cerraron en otro dispositivo
   }
   if (!caja.turno || !abierto) {
-    const rc2 = await fetch(`${SUPABASE_URL}/rest/v1/turnos?estado=eq.cerrado&select=contado,cerrado_en,cerrado_por_nombre&order=cerrado_en.desc&limit=1`, { headers: headersSupabase() });
+    const rc2 = await fetch(`${SUPABASE_URL}/rest/v1/turnos?estado=eq.cerrado&select=contado,cerrado_en,cerrado_por_nombre${typeof sobresDisponibles === "function" && sobresDisponibles() ? ",separado" : ""}&order=cerrado_en.desc&limit=1`, { headers: headersSupabase() });
     if (rc2.ok) {
       const [ult] = await rc2.json();
       if (ult && (!caja.ultimoCierre || ult.cerrado_en >= caja.ultimoCierre.cerrado_en)) {
-        caja.ultimoCierre = { contado: Number(ult.contado), cerrado_en: ult.cerrado_en, cerrado_por_nombre: ult.cerrado_por_nombre };
+        caja.ultimoCierre = { contado: Number(ult.contado), separado: Number(ult.separado) || 0, cerrado_en: ult.cerrado_en, cerrado_por_nombre: ult.cerrado_por_nombre };
       }
     }
   }
