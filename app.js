@@ -896,6 +896,7 @@ function procesarCodigoEscaneado(codigo) {
   } else if (modoEscaneo === "buscar") {
     consultarCodigo(codigo);
   } else {
+    bip("ok");
     if (existente) {
       avisar(`Ese código ya es de "${existente.nombre}": se abrió para editarlo.`);
       abrirFormularioEditar(existente);
@@ -1401,9 +1402,11 @@ async function consultarCodigo(codigo) {
   if (!codigo) return;
   const existente = productosCache.find((p) => p.codigo === codigo);
   if (existente) {
+    bip("ok");
     abrirFicha(existente);
     return;
   }
+  bip("error");
   cerrarFicha();
   inputBuscar.value = codigo;
   renderizarLista();
@@ -1424,6 +1427,23 @@ async function consultarCodigo(codigo) {
 }
 
 // Enter en el buscador (lo usa el lector USB cuando el cursor está en el buscador)
+// Lector USB en el campo "Código" del formulario: bip, avisa si ya existe y pasa al nombre
+document.getElementById("codigo").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  e.preventDefault(); // que el Enter del lector no guarde el formulario
+  const codigo = e.target.value.trim();
+  if (!codigo) return;
+  const existente = productosCache.find((p) => p.codigo === codigo && p.id !== document.getElementById("producto-id")?.value);
+  if (existente) {
+    bip("error");
+    avisar(`Ese código ya es de "${existente.nombre}".`);
+    sacudir(e.target);
+    return;
+  }
+  bip("ok");
+  document.getElementById("nombre").focus();
+});
+
 inputBuscar.addEventListener("keydown", (e) => {
   if (e.key !== "Enter") return;
   e.preventDefault();
@@ -1438,6 +1458,7 @@ inputBuscar.addEventListener("keydown", (e) => {
     inputBuscar.value = "";
     inputBuscar.blur();
     renderizarLista();
+    if (exacto) bip("ok");
     abrirFicha(exacto || filtrados[0]);
   } else if (filtrados.length === 0 && /^\d{6,}$/.test(valor)) {
     // Parece un código de barras que no está cargado
