@@ -1226,7 +1226,6 @@ function renderizarLista() {
   filtrados.forEach((p) => {
     const card = document.createElement("div");
     card.className = "card-producto";
-    card.style.setProperty("--color-cat", colorCategoria(p.categoria));
     card.onclick = () => abrirFicha(p);
 
     const bajoStock = p.stock <= p.stock_minimo;
