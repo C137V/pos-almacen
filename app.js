@@ -1741,13 +1741,33 @@ function aplicarPermisosUI() {
 let ciclosIniciados = false;
 
 // Entra a la app si hay sesión y la cuenta está aprobada
+// Espera una tarea como mucho "ms" milisegundos (internet lento del celular)
+function conLimite(promesa, ms) {
+  return Promise.race([promesa, new Promise((r) => setTimeout(r, ms))]);
+}
+
+async function verificarCuentaEnLaNube() {
+  try {
+    await renovarSesionSiHaceFalta();
+    if (sesion) await cargarPerfil();
+  } catch (err) {
+    console.warn("No se pudo verificar la cuenta:", err.message);
+  }
+}
+
 async function entrarALaApp() {
   if (navigator.onLine) {
-    try {
-      await renovarSesionSiHaceFalta();
-      if (sesion) await cargarPerfil();
-    } catch (err) {
-      console.warn("No se pudo verificar la cuenta:", err.message);
+    const verificacion = verificarCuentaEnLaNube();
+    if (perfil && perfil.activo) {
+      // Ya se conoce a esta persona: entra enseguida con lo guardado y la cuenta
+      // se verifica por detrás (antes, con internet lento, la pantalla quedaba vacía)
+      verificacion.then(() => {
+        if (!sesion) mostrarPantallaInicio();
+        else if (!perfil || !perfil.activo) mostrarPantallaPendiente();
+        else aplicarPermisosUI();
+      });
+    } else {
+      await conLimite(verificacion, 8000);
     }
   }
   if (!sesion) {
@@ -2098,6 +2118,20 @@ function iniciarCiclos() {
 }
 
 (async function init() {
+  // Si algo tarda, que al menos se vea "Abriendo…" y no una pantalla vacía
+  setTimeout(quitarPantallaCargando, 10000);
+  try {
+    await iniciarApp();
+  } finally {
+    quitarPantallaCargando();
+  }
+})();
+
+function quitarPantallaCargando() {
+  document.getElementById("pantalla-cargando")?.remove();
+}
+
+async function iniciarApp() {
   await iniciarDB();
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("sw.js").then((reg) => { registroSW = reg; }).catch(() => {});
@@ -2125,4 +2159,4 @@ function iniciarCiclos() {
     return;
   }
   await entrarALaApp();
-})();
+}
