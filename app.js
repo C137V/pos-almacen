@@ -315,10 +315,12 @@ function guardarPerfil(nuevo) {
 function calcularPermisos() {
   const p = perfil;
   const activo = !!(p && p.activo);
-  const dueno = activo && p.rol === "dueno";
+  const dueno = activo && (p.rol === "dueno" || p.rol === "socio");
   permisos = {
     activo,
     dueno,
+    principal: activo && p.rol === "dueno", // solo él da y quita permisos
+    socio: activo && p.rol === "socio",
     crear: dueno || (activo && !!p.puede_crear),
     stock: dueno || (activo && !!p.puede_stock),
     precios: dueno || (activo && !!p.puede_precios),
@@ -1732,11 +1734,11 @@ function ocultarPantallasIngreso() {
 // Muestra u oculta botones generales según los permisos
 function aplicarPermisosUI() {
   document.getElementById("btn-nuevo-producto").classList.toggle("oculto", !permisos.crear);
-  document.getElementById("btn-usuarios").classList.toggle("oculto", !permisos.dueno);
+  document.getElementById("btn-usuarios").classList.toggle("oculto", !permisos.principal);
   document.getElementById("herramientas-dueno").classList.toggle("oculto", !permisos.dueno);
   actualizarPestanas();
   const nombre = perfil?.nombre || sesion?.user?.email || "";
-  document.getElementById("usuario-actual").textContent = nombre + (permisos.dueno ? " (dueño)" : "");
+  document.getElementById("usuario-actual").textContent = nombre + (permisos.socio ? " (socia)" : permisos.dueno ? " (dueño)" : "");
 }
 
 let ciclosIniciados = false;
@@ -2005,10 +2007,13 @@ function renderizarUsuarios(usuarios) {
   usuarios.forEach((u) => {
     const card = document.createElement("div");
     const esDueno = u.rol === "dueno";
+    const esSocio = u.rol === "socio";
     card.className = "usuario-card" + (u.activo ? "" : " inactivo");
 
     const estado = esDueno
       ? `<span class="estado-usuario dueno">Dueño</span>`
+      : esSocio
+        ? `<span class="estado-usuario dueno">Socia</span>`
       : u.activo
         ? `<span class="estado-usuario activo">Activo</span>`
         : `<span class="estado-usuario pendiente">Sin acceso</span>`;
@@ -2024,6 +2029,9 @@ function renderizarUsuarios(usuarios) {
 
     if (esDueno) {
       html += `<p class="ayuda-panel">Acceso total.</p>`;
+    } else if (esSocio) {
+      html += `<p class="ayuda-panel">Ve y hace todo igual que vos. Lo único que no puede es dar o quitar permisos.</p>
+        <button type="button" class="btn-clave btn-rol" data-rol="empleado">Quitarle el acceso de socia</button>`;
     } else {
       html += `
         <label class="permiso-fila principal">
@@ -2039,10 +2047,13 @@ function renderizarUsuarios(usuarios) {
       });
       html += `<p class="ayuda-panel" style="margin:6px 0 0">Consultar precios: siempre permitido.</p>`;
       html += `<button type="button" class="btn-clave">🔑 Ponerle una contraseña nueva</button>`;
+      html += `<button type="button" class="btn-clave btn-rol" data-rol="socio">⭐ Hacerla socia (acceso total)</button>`;
     }
     card.innerHTML = html;
 
-    const btnClave = card.querySelector(".btn-clave");
+    const btnRol = card.querySelector(".btn-rol");
+    if (btnRol) btnRol.addEventListener("click", () => cambiarRolUsuario(u, btnRol.dataset.rol));
+    const btnClave = card.querySelector(".btn-clave:not(.btn-rol)");
     if (btnClave) btnClave.addEventListener("click", () => cambiarClaveEmpleado(u));
 
     card.querySelectorAll('input[type="checkbox"]').forEach((check) => {
@@ -2080,8 +2091,29 @@ function renderizarUsuarios(usuarios) {
   });
 }
 
+async function cambiarRolUsuario(u, rol) {
+  const nombre = u.nombre || u.email;
+  const ok = await dialogo(rol === "socio"
+    ? { icono: "⭐", titulo: `¿Hacer socia a ${nombre}?`, texto: "Va a ver y hacer todo igual que vos: Panel, Personal, En caja, sobres, anular. Lo único que no puede es dar o quitar permisos.", textoSi: "Sí, hacerla socia" }
+    : { icono: "↩️", titulo: `¿Quitarle el acceso de socia a ${nombre}?`, texto: "Vuelve a ser empleada, con los permisos que le marques.", textoSi: "Quitar", peligro: true });
+  if (!ok) return;
+  try {
+    const resp = await fetch(`${SUPABASE_URL}/rest/v1/perfiles?id=eq.${encodeURIComponent(u.id)}`, {
+      method: "PATCH",
+      headers: headersSupabase({ "Content-Type": "application/json", Prefer: "return=representation" }),
+      body: JSON.stringify(rol === "socio" ? { rol, activo: true } : { rol })
+    });
+    if (!resp.ok) await lanzarErrorRespuesta(resp, "No se pudo cambiar");
+    if ((await resp.json()).length === 0) throw new Error("No se guardó el cambio. ¿Corriste el script 23_socia.sql?");
+    avisar(rol === "socio" ? `⭐ ${nombre} ahora es socia` : `${nombre} volvió a ser empleada`);
+    cargarUsuarios();
+  } catch (err) {
+    avisar(err instanceof TypeError ? "Sin conexión: no se guardó el cambio." : err.message);
+  }
+}
+
 document.getElementById("btn-usuarios").addEventListener("click", () => {
-  if (!permisos.dueno) return;
+  if (!permisos.principal) return;
   modalUsuarios.classList.remove("oculto");
   cargarUsuarios();
   if (typeof actualizarConectados === "function") actualizarConectados();
