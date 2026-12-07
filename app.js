@@ -1,4 +1,28 @@
 // ==========================================
+// TIEMPO LÍMITE PARA HABLAR CON SUPABASE
+// Si el celular o la compu estuvieron dormidos, a veces un pedido queda
+// colgado para siempre y la app deja de actualizarse. Con esto, si en
+// 25 segundos no hay respuesta, se corta y se trata como "sin conexión"
+// (se reintenta solo a los pocos segundos).
+// ==========================================
+(() => {
+  const fetchOriginal = window.fetch.bind(window);
+  window.fetch = (url, opciones = {}) => {
+    const texto = typeof url === "string" ? url : url?.url || "";
+    const esSupabase = /supabase\.co/.test(texto) && !/\/storage\//.test(texto);
+    if (!esSupabase || opciones.signal || opciones.keepalive) return fetchOriginal(url, opciones);
+    const control = new AbortController();
+    const reloj = setTimeout(() => control.abort(), 25000);
+    return fetchOriginal(url, { ...opciones, signal: control.signal })
+      .catch((err) => {
+        if (err?.name === "AbortError") throw new TypeError("El servidor no respondió a tiempo");
+        throw err;
+      })
+      .finally(() => clearTimeout(reloj));
+  };
+})();
+
+// ==========================================
 // CONFIGURACIÓN SUPABASE
 // ==========================================
 // Las columnas boton_rapido, costo_paquete y unidades_compra existen recién después del script 15
@@ -27,8 +51,15 @@ function recargarCuandoSeaSeguro() {
   }, 2000);
 }
 
+const PAUSA_LARGA = 15 * 60 * 1000; // 15 minutos
+
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { ocultaDesde = Date.now(); return; }
+  // Estuvo cerrada/minimizada un buen rato: se recarga entera (igual que cerrarla y abrirla)
+  if (ocultaDesde && Date.now() - ocultaDesde > PAUSA_LARGA && sesion && navigator.onLine) {
+    recargarCuandoSeaSeguro();
+    return;
+  }
   // Volvió a la app: datos al día enseguida
   if (sesion && navigator.onLine && typeof sincronizarTodo === "function") sincronizarTodo();
   // Si estuvo más de 1 minuto cerrada, se fija si hay una versión nueva de la app
@@ -36,6 +67,18 @@ document.addEventListener("visibilitychange", () => {
     registroSW.update().catch(() => {});
   }
 });
+// La compu o el celular se durmieron con la app a la vista: al despertar, recargar
+let ultimoTic = Date.now();
+setInterval(() => {
+  const ahora = Date.now();
+  if (ahora - ultimoTic > PAUSA_LARGA && !document.hidden && sesion && navigator.onLine) recargarCuandoSeaSeguro();
+  ultimoTic = ahora;
+}, 30000);
+
+// Buscar versión nueva cada 15 minutos y al volver a la ventana
+setInterval(() => { if (registroSW && navigator.onLine) registroSW.update().catch(() => {}); }, PAUSA_LARGA);
+window.addEventListener("focus", () => { if (registroSW && navigator.onLine) registroSW.update().catch(() => {}); });
+
 window.addEventListener("pageshow", (e) => {
   if (e.persisted && sesion && navigator.onLine) sincronizarTodo();
 });
@@ -59,6 +102,7 @@ let html5QrCode = null;
 let modoEscaneo = "formulario"; // "formulario" o "buscar"
 let fotoActualBase64 = null;
 let sincronizando = false;
+let sincronizandoDesde = 0;
 
 function iniciarDB() {
   return new Promise((resolve, reject) => {
@@ -620,11 +664,14 @@ async function forzarSincronizacionCompleta() {
 }
 
 async function sincronizarTodo() {
-  if (sincronizando || !navigator.onLine) return;
+  // Si una sincronización quedó trabada más de 1 minuto, se larga otra igual
+  if (sincronizando && Date.now() - sincronizandoDesde < 60000) return;
+  if (!navigator.onLine) return;
   if (!SUPABASE_URL || SUPABASE_ANON_KEY.includes("PEGA_AQUI")) return;
   if (!sesion || !permisos.activo) return;
 
   sincronizando = true;
+  sincronizandoDesde = Date.now();
   try {
     // 0. Renovar el pase si está por vencer y releer permisos (por si el dueño los cambió)
     await renovarSesionSiHaceFalta();

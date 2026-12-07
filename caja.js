@@ -112,11 +112,14 @@ function renderizarCaja() {
 
   if (!abierta) {
     estado.innerHTML = "";
-    const inicial = caja.ultimoCierre ? quedoEnCaja(caja.ultimoCierre) : caja.config.fondo_inicial;
+    const u = caja.ultimoCierre;
+    const delDia = esCierreDelDia(u);
+    const inicial = u && !delDia ? quedoEnCaja(u) : caja.config.fondo_inicial;
     const input = document.getElementById("caja-inicial");
     if (document.activeElement !== input) input.value = redondear(inicial);
-    document.getElementById("caja-ultimo-cierre").textContent = caja.ultimoCierre
-      ? `Último cierre: ${caja.ultimoCierre.cerrado_por_nombre || ""} el ${new Date(caja.ultimoCierre.cerrado_en).toLocaleString("es-UY", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}, quedaron ${fmt(quedoEnCaja(caja.ultimoCierre))} en la caja${Number(caja.ultimoCierre.separado) > 0 ? ` (se contaron ${fmt(caja.ultimoCierre.contado)} y se separaron ${fmt(caja.ultimoCierre.separado)} para los sobres)` : ""}.`
+    document.getElementById("caja-ultimo-cierre").textContent = u
+      ? `Último cierre: ${u.cerrado_por_nombre || ""} el ${new Date(u.cerrado_en).toLocaleString("es-UY", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}, quedaron ${fmt(quedoEnCaja(u))} en la caja${Number(u.separado) > 0 ? ` (se contaron ${fmt(u.contado)} y se separaron ${fmt(u.separado)} para los sobres)` : ""}.`
+        + (delDia ? ` Después del cierre del día se arranca con el fondo de ${fmt(caja.config.fondo_inicial)}. Si en la caja hay otro monto, cambialo.` : "")
       : "Todavía no hay cierres anteriores en este dispositivo.";
     return;
   }
@@ -130,8 +133,11 @@ function renderizarCaja() {
       <strong>Turno abierto</strong> por ${esc(t.abierto_por_nombre)} a las ${esc(horaCorta(t.abierto_en))}
       ${t._pendiente ? '<span class="tag">⏳ sin subir</span>' : ""}
     </div>
-    ${permisos.dueno ? `<div class="en-caja">💵 En caja: <strong>${fmt(r.esperado)}</strong> · Ventas: ${fmt(r.ventas)}</div>` : ""}
+    ${permisos.dueno ? `<div class="en-caja">💵 En caja: <strong>${fmt(r.esperado)}</strong> · Ventas: ${fmt(r.ventas)}</div>
+      <div class="inicial-turno">Arrancó con ${fmt(t.efectivo_inicial)} <button type="button" class="btn-mini" id="btn-corregir-inicial">Corregir</button></div>` : ""}
     ${sinSubir ? `<div class="sin-subir">⏳ ${sinSubir} movimiento${sinSubir === 1 ? "" : "s"} de este aparato todavía no se subieron a la nube${navigator.onLine ? "" : " (sin internet)"}. Hasta que se suban, los otros aparatos no los ven.</div>` : ""}`;
+
+  document.getElementById("btn-corregir-inicial")?.addEventListener("click", corregirInicial);
 
   const infoFiados = (typeof fiadosDatos === "undefined" ? [] : fiadosDatos.movs)
     .filter((f) => f.tipo === "cancelado" && f.fecha >= t.abierto_en) // anotar un fiado no es movimiento de caja
@@ -194,6 +200,37 @@ document.getElementById("btn-abrir-turno").addEventListener("click", () => {
   }
   abrirTurno(inicial);
 });
+
+// ¿El último cierre fue el cierre del día? (se eligió "Cerrar el día", o fue otro día)
+function esCierreDelDia(cierre) {
+  if (!cierre) return false;
+  if (cierre.del_dia) return true;
+  return isoDia(new Date(cierre.cerrado_en)) !== isoDia(new Date());
+}
+
+// El dueño corrige con cuánto se abrió el turno (por ejemplo, si se puso mal al abrir)
+async function corregirInicial() {
+  const t = caja.turno;
+  if (!t || !permisos.dueno) return;
+  const valor = await dialogo({
+    icono: "✏️",
+    titulo: "¿Con cuánto arrancó la caja?",
+    texto: `Ahora dice ${fmt(t.efectivo_inicial)}. Poné lo que había de verdad al abrir; el "En caja" se recalcula solo.`,
+    campo: { etiqueta: "Monto inicial ($)", valor: String(caja.config.fondo_inicial), numerico: true, decimal: true },
+    textoSi: "Guardar"
+  });
+  if (valor === null || valor === false || valor === "") return;
+  const monto = redondear(parseFloat(String(valor).replace(",", ".")));
+  if (!(monto >= 0)) { avisar("Ese monto no es válido."); return; }
+  t.efectivo_inicial = monto;
+  t._pendiente = true;
+  caja.turnosPendientes = caja.turnosPendientes.filter((x) => x.id !== t.id);
+  caja.turnosPendientes.push({ ...t });
+  guardarCaja();
+  renderizarCaja();
+  avisar(`Listo: el turno arrancó con ${fmt(monto)}.`);
+  if (navigator.onLine) sincronizarTodo();
+}
 
 function abrirTurno(efectivoInicial) {
   if (caja.turno) return;
@@ -693,14 +730,31 @@ async function confirmarCierre() {
   renderizarCaja();
   if (navigator.onLine) sincronizarTodo();
 
+  const quedan = redondear(contado - separado);
   const seguir = await dialogo({
     icono: "✅",
     titulo: "Turno cerrado",
-    texto: `${resultado}${separado ? `\n💼 Separado para los sobres: ${fmt(separado)}` : ""}\n\n¿Abrir el siguiente turno con ${fmt(contado - separado)}?`,
-    textoSi: "Abrir siguiente turno",
-    textoNo: "Dejar la caja cerrada"
+    texto: `${resultado}${separado ? `\n💼 Separado para los sobres: ${fmt(separado)}` : ""}\n\n¿Sigue otro turno hoy, o terminó el día?`,
+    textoSi: `Abrir siguiente turno con ${fmt(quedan)}`,
+    textoNo: "Terminó el día",
+    fijo: true
   });
-  if (seguir) abrirTurno(contado - separado);
+  if (seguir) { abrirTurno(quedan); return; }
+
+  // Cierre del día: mañana se arranca con el fondo
+  caja.ultimoCierre.del_dia = true;
+  guardarCaja();
+  renderizarCaja();
+  const fondo = caja.config.fondo_inicial;
+  await dialogo({
+    icono: "🌙",
+    titulo: "Día cerrado",
+    texto: quedan > fondo
+      ? `Dejá ${fmt(fondo)} en la caja para mañana y retirá ${fmt(quedan - fondo)}.\n\nMañana la caja se abre con ${fmt(fondo)} (se puede cambiar al abrir).`
+      : `Mañana la caja se abre con ${fmt(fondo)} (se puede cambiar al abrir).`,
+    soloAceptar: true,
+    textoSi: "Entendido"
+  });
 }
 
 document.getElementById("btn-confirmar-cierre").addEventListener("click", confirmarCierre);
@@ -971,6 +1025,8 @@ async function sincronizarCaja() {
   const local = caja.turno;
   if (abierto && (!local || (local.id !== abierto.id && !local._pendiente))) {
     caja.turno = abierto; // lo abrió otro dispositivo
+  } else if (abierto && local && local.id === abierto.id && !local._pendiente) {
+    caja.turno = abierto; // mismo turno: toma correcciones hechas en otro aparato (ej: monto inicial)
   } else if (!abierto && local && !local._pendiente) {
     caja.turno = null; // lo cerraron en otro dispositivo
   }
@@ -979,7 +1035,8 @@ async function sincronizarCaja() {
     if (rc2.ok) {
       const [ult] = await rc2.json();
       if (ult && (!caja.ultimoCierre || ult.cerrado_en >= caja.ultimoCierre.cerrado_en)) {
-        caja.ultimoCierre = { contado: Number(ult.contado), separado: Number(ult.separado) || 0, cerrado_en: ult.cerrado_en, cerrado_por_nombre: ult.cerrado_por_nombre };
+        const delDia = caja.ultimoCierre?.cerrado_en === ult.cerrado_en && caja.ultimoCierre.del_dia;
+        caja.ultimoCierre = { contado: Number(ult.contado), separado: Number(ult.separado) || 0, cerrado_en: ult.cerrado_en, cerrado_por_nombre: ult.cerrado_por_nombre, ...(delDia ? { del_dia: true } : {}) };
       }
     }
   }

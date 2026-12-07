@@ -1346,3 +1346,5 @@ body.modo-noche .empleado-numeros > div { background: #0f1729; }
   .tabla-dias th, .tabla-dias td { padding: 6px 4px; font-size: 0.85rem; }
   .tarjeta-empleado { padding: 12px; }
 }
+
+.inicial-turno { font-size: 0.85rem; color: var(--gris); display: flex; align-items: center; gap: 8px; margin-top: 2px; }
