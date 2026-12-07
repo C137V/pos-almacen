@@ -773,6 +773,11 @@
               </div>
             </div>
             <p id="resumen-ganancia" class="dato-calculado">Ganancia neta: $0.00 (0%)</p>
+            <div class="campo campo-sugerido">
+              <label for="precio_sugerido">Precio sugerido por la marca ($) <small>opcional, solo de referencia</small></label>
+              <input type="number" id="precio_sugerido" step="0.01" min="0" inputmode="decimal" placeholder="Si el producto trae precio sugerido">
+            </div>
+            <p id="texto-sugerido" class="dato-calculado"></p>
           </div>
 
           <!-- Bloque de Venta por Mayor / Paquete Cerrado -->
@@ -847,6 +852,7 @@
         <p id="ficha-codigo" class="card-codigo"></p>
 
         <div id="ficha-precio" class="ficha-precio"></div>
+        <p id="ficha-sugerido" class="ficha-sugerido"></p>
         <p id="ficha-paquete" class="ficha-paquete"></p>
 
         <div id="ficha-datos" class="ficha-datos"></div>

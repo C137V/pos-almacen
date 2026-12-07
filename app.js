@@ -32,6 +32,13 @@ function marcarColumnasScript15() {
   hayColumnasScript15 = true;
 }
 
+// La columna precio_sugerido existe recién después del script 24
+let hayPrecioSugerido = localStorage.getItem("pos_col_sugerido") === "si";
+function marcarPrecioSugerido() {
+  if (!hayPrecioSugerido) localStorage.setItem("pos_col_sugerido", "si");
+  hayPrecioSugerido = true;
+}
+
 // ---------- Volver a la app (celular): sincroniza y busca versión nueva ----------
 let registroSW = null;
 let ocultaDesde = 0;
@@ -237,6 +244,8 @@ function guardarProductosRemotosEnLocal(productosRemotos, { completa = true, bor
           boton_rapido: !!rem.boton_rapido,
           costo_paquete: rem.costo_paquete ?? null,
           unidades_compra: rem.unidades_compra ?? null,
+          precio_sugerido: rem.precio_sugerido == null ? null : Number(rem.precio_sugerido),
+          ...(("precio_sugerido" in rem) ? (marcarPrecioSugerido(), {}) : {}),
           ...(("boton_rapido" in rem) ? (marcarColumnasScript15(), {}) : {}),
           notas: rem.notas || "",
           foto_url: rem.foto_url || null,
@@ -532,6 +541,7 @@ async function upsertProductoSupabase(producto) {
   };
   const datosPrecios = {
     ...(hayColumnasScript15 ? { costo_paquete: producto.costo_paquete ?? null, unidades_compra: producto.unidades_compra ?? null } : {}),
+    ...(hayPrecioSugerido ? { precio_sugerido: producto.precio_sugerido ?? null } : {}),
     costo: producto.costo ?? 0,
     margen: producto.margen ?? 30,
     precio_venta: producto.precio_venta ?? 0,
@@ -928,6 +938,19 @@ inputCosto.addEventListener("input", () => {
 inputCosto.addEventListener("input", calcularDesdeCostoOMargen);
 inputMargen.addEventListener("input", calcularDesdeCostoOMargen);
 inputPrecioVenta.addEventListener("input", calcularDesdePrecioVenta);
+
+// Precio sugerido por la marca: solo un dato, se compara con el nuestro
+function compararConSugerido() {
+  const sug = parseFloat(document.getElementById("precio_sugerido").value);
+  const nuestro = parseFloat(inputPrecioVenta.value);
+  const txt = document.getElementById("texto-sugerido");
+  if (!(sug > 0) || !(nuestro > 0)) { txt.textContent = ""; return; }
+  const dif = Math.round((nuestro - sug) * 100) / 100;
+  txt.textContent = dif === 0 ? "Tu precio es igual al sugerido."
+    : `Tu precio está ${pesos(Math.abs(dif))} ${dif > 0 ? "por encima" : "por debajo"} del sugerido.`;
+}
+document.getElementById("precio_sugerido").addEventListener("input", compararConSugerido);
+inputPrecioVenta.addEventListener("input", compararConSugerido);
 inputUnidadesPaquete.addEventListener("input", actualizarTextoPaquete);
 inputPrecioPaquete.addEventListener("input", actualizarTextoPaquete);
 
@@ -1003,7 +1026,7 @@ const formProducto = document.getElementById("form-producto");
 // Bloquea o esconde campos del formulario según lo que puede hacer cada persona
 const CAMPOS_BASICOS = ["codigo", "btn-escanear-form", "foto-producto", "btn-quitar-foto", "nombre", "categoria", "proveedor_id", "notas", "boton_rapido"];
 
-const CAMPOS_PRECIOS = ["costo_paquete", "unidades_compra", "costo", "margen", "precio_venta", "unidades_paquete", "precio_paquete"];
+const CAMPOS_PRECIOS = ["costo_paquete", "unidades_compra", "costo", "margen", "precio_venta", "precio_sugerido", "unidades_paquete", "precio_paquete"];
 const CAMPOS_STOCK = ["stock", "stock_minimo", "vencimiento"];
 
 function aplicarPermisosFormulario(esNuevo) {
@@ -1057,6 +1080,7 @@ function abrirFormularioNuevo(codigoInicial = "") {
     return;
   }
   formProducto.reset();
+  document.getElementById("texto-sugerido").textContent = "";
   setearPreviewFoto(null);
   document.getElementById("producto-id").value = "";
   document.getElementById("titulo-form").textContent = "Nuevo Producto";
@@ -1085,6 +1109,8 @@ function abrirFormularioEditar(prod) {
   document.getElementById("costo").value = prod.costo || "";
   document.getElementById("margen").value = prod.margen ?? 30;
   document.getElementById("precio_venta").value = prod.precio_venta;
+  document.getElementById("precio_sugerido").value = prod.precio_sugerido ?? "";
+  compararConSugerido();
   inputCostoPaquete.value = prod.costo_paquete || "";
   inputUnidadesCompra.value = prod.unidades_compra || "";
   actualizarTextoCompra();
@@ -1139,6 +1165,7 @@ formProducto.addEventListener("submit", async (e) => {
     costo: parseFloat(document.getElementById("costo").value) || 0,
     margen: parseFloat(document.getElementById("margen").value) || 0,
     precio_venta: parseFloat(document.getElementById("precio_venta").value) || 0,
+    precio_sugerido: parseFloat(document.getElementById("precio_sugerido").value) || null,
     unidades_paquete: parseFloat(document.getElementById("unidades_paquete").value) || null,
     precio_paquete: parseFloat(document.getElementById("precio_paquete").value) || null,
     stock: parseFloat(document.getElementById("stock").value) || 0,
@@ -1389,6 +1416,16 @@ function abrirFicha(prod) {
   document.getElementById("ficha-codigo").textContent = `#${prod.codigo}`;
   document.getElementById("ficha-precio").innerHTML =
     esc(pesos(prod.precio_venta)) + (prod.venta_por_peso ? '<small> por kg</small>' : "");
+
+  // Precio sugerido por la marca (solo de referencia)
+  const sug = document.getElementById("ficha-sugerido");
+  if (prod.precio_sugerido > 0) {
+    const dif = Math.round((prod.precio_venta - prod.precio_sugerido) * 100) / 100;
+    sug.textContent = `Precio sugerido por la marca: ${pesos(prod.precio_sugerido)}`
+      + (dif === 0 ? " (igual al nuestro)" : ` (el nuestro está ${pesos(Math.abs(dif))} ${dif > 0 ? "arriba" : "abajo"})`);
+  } else {
+    sug.textContent = "";
+  }
 
   // Precio por paquete cerrado
   const paquete = document.getElementById("ficha-paquete");
