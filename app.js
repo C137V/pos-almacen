@@ -58,36 +58,65 @@ function recargarCuandoSeaSeguro() {
   }, 2000);
 }
 
-const PAUSA_LARGA = 15 * 60 * 1000; // 15 minutos
+const PAUSA_LARGA = 10 * 60 * 1000; // 10 minutos
+
+// ==========================================
+// VOLVER A LA APP DESPUÉS DE UN RATO LARGO = COMO ABRIRLA DE NUEVO
+// Si la app estuvo cerrada, minimizada o la compu/celular dormidos más de
+// 10 minutos, al volver se recarga entera y pide el PIN (lo mismo que
+// refrescarla a mano). El ticket a medio hacer queda guardado igual.
+// ==========================================
+let ultimaVezViva = Date.now();
+let recargandoPorPausa = false;
+
+function volvioDespuesDeUnRato() {
+  const ahora = Date.now();
+  const dormida = ahora - ultimaVezViva;
+  const oculta = ocultaDesde ? ahora - ocultaDesde : 0;
+  return Math.max(dormida, oculta) > PAUSA_LARGA;
+}
+
+function recargarComoNueva() {
+  if (recargandoPorPausa || !sesion) return;
+  recargandoPorPausa = true;
+  try { sessionStorage.removeItem(CLAVE_APP_ABIERTA); } catch {} // así pide el PIN
+  location.reload();
+}
+
+function alVolver() {
+  if (volvioDespuesDeUnRato()) { recargarComoNueva(); return true; }
+  ultimaVezViva = Date.now();
+  ocultaDesde = 0;
+  return false;
+}
+
+// Mientras está a la vista, se marca "viva" cada 15 segundos.
+// Si un tic llega muy tarde, es que estuvo dormida.
+setInterval(() => {
+  if (document.hidden) return;
+  if (!alVolver()) ultimaVezViva = Date.now();
+}, 15000);
 
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) { ocultaDesde = Date.now(); return; }
-  // Estuvo cerrada/minimizada un buen rato: se recarga entera (igual que cerrarla y abrirla)
-  if (ocultaDesde && Date.now() - ocultaDesde > PAUSA_LARGA && sesion && navigator.onLine) {
-    recargarCuandoSeaSeguro();
-    return;
-  }
-  // Volvió a la app: datos al día enseguida
+  if (document.hidden) { ocultaDesde = Date.now(); ultimaVezViva = Date.now(); return; }
+  if (alVolver()) return;
+  // Volvió enseguida: datos al día y buscar versión nueva
   if (sesion && navigator.onLine && typeof sincronizarTodo === "function") sincronizarTodo();
-  // Si estuvo más de 1 minuto cerrada, se fija si hay una versión nueva de la app
-  if (ocultaDesde && Date.now() - ocultaDesde > 60 * 1000 && registroSW && navigator.onLine) {
-    registroSW.update().catch(() => {});
-  }
+  if (registroSW && navigator.onLine) registroSW.update().catch(() => {});
 });
-// La compu o el celular se durmieron con la app a la vista: al despertar, recargar
-let ultimoTic = Date.now();
-setInterval(() => {
-  const ahora = Date.now();
-  if (ahora - ultimoTic > PAUSA_LARGA && !document.hidden && sesion && navigator.onLine) recargarCuandoSeaSeguro();
-  ultimoTic = ahora;
-}, 30000);
+document.addEventListener("resume", alVolver); // el sistema la había congelado
+window.addEventListener("focus", () => {
+  if (alVolver()) return;
+  if (registroSW && navigator.onLine) registroSW.update().catch(() => {});
+});
+["pointerdown", "keydown"].forEach((ev) => window.addEventListener(ev, () => { alVolver(); }, { capture: true, passive: true }));
 
-// Buscar versión nueva cada 15 minutos y al volver a la ventana
+// Buscar versión nueva cada 10 minutos
 setInterval(() => { if (registroSW && navigator.onLine) registroSW.update().catch(() => {}); }, PAUSA_LARGA);
-window.addEventListener("focus", () => { if (registroSW && navigator.onLine) registroSW.update().catch(() => {}); });
 
 window.addEventListener("pageshow", (e) => {
-  if (e.persisted && sesion && navigator.onLine) sincronizarTodo();
+  // Abierta desde la memoria del navegador (no desde cero): tratarla como recién abierta
+  if (e.persisted) { recargarComoNueva(); }
 });
 
 // Marca de "la app está abierta" en esta pestaña: se borra sola al cerrar la pestaña o la app
