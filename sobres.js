@@ -57,7 +57,8 @@ async function sincronizarSobres() {
     if (resp.status === 404) return;
     if (resp.ok) { lista.forEach((m) => delete m._pendiente); guardarSobresLocal(); }
   }
-  // 2) Bajar sobres y movimientos
+  // 2) Bajar sobres y movimientos (solo quien tiene permiso de sobres)
+  if (!permisos.sobres) return;
   const r = await fetch(`${SUPABASE_URL}/rest/v1/sobres?select=*&order=orden.asc`, { headers: headersSupabase() });
   if (r.status === 404) { localStorage.setItem("pos_sobres_ok", "no"); return; } // falta el script 21
   if (!r.ok) return; // sin permiso de caja, etc.

@@ -380,7 +380,8 @@ function calcularPermisos() {
     costos: dueno || (activo && !!p.puede_ver_costos),
     borrar: dueno || (activo && !!p.puede_borrar),
     pedidos: dueno || (activo && !!p.puede_pedidos),
-    caja: dueno || (activo && p.puede_caja !== false)
+    caja: dueno || (activo && p.puede_caja !== false),
+    sobres: dueno || (activo && p.puede_sobres === true)
   };
 }
 
@@ -2057,6 +2058,7 @@ document.getElementById("btn-salir-pendiente").addEventListener("click", () => s
 // ----- Panel de usuarios (solo dueño) -----
 const PERMISOS_EDITABLES = [
   { campo: "puede_caja", texto: "Caja: vender, egresos y turnos" },
+  { campo: "puede_sobres", texto: "Sobres: verlos y separar la plata al cerrar el día" },
   { campo: "puede_crear", texto: "Cargar productos nuevos y editar sus datos" },
   { campo: "puede_stock", texto: "Actualizar stock y vencimiento" },
   { campo: "puede_precios", texto: "Cambiar precios y packs" },

@@ -99,6 +99,7 @@ function resumenTurno(turno) {
 // PANTALLA PRINCIPAL DE LA CAJA
 // ==========================================
 function renderizarCaja() {
+  document.getElementById("btn-sobres")?.classList.toggle("oculto", !permisos.sobres);
   if (typeof renderizarFiados === "function") {
     renderizarFiados();
     renderizarNotas();
@@ -703,10 +704,20 @@ async function confirmarCierre() {
     return;
   }
 
-  // 2) Separar la plata de los sobres (Fondo, Cuentas, Préstamo...)
-  const separado = typeof separarAlCerrar === "function" ? await separarAlCerrar(t.id, contado) : 0;
+  // 2) ¿Sigue otro turno hoy o es el cierre del día?
+  const finDelDia = !(await dialogo({
+    icono: "🔒",
+    titulo: "¿Sigue otro turno hoy?",
+    texto: "Si sigue alguien más, el próximo turno arranca con lo que quedó en la caja.\nSi es el último turno, se cierra el día.",
+    textoSi: `Sí, sigue otro turno`,
+    textoNo: "No, cerrar el día",
+    fijo: true
+  }));
 
-  // 3) Recién ahora se cierra el turno
+  // 3) Separar la plata de los sobres: solo al cerrar el día, y solo quien tiene permiso de sobres
+  const separado = finDelDia && permisos.sobres && typeof separarAlCerrar === "function" ? await separarAlCerrar(t.id, contado) : 0;
+
+  // 4) Recién ahora se cierra el turno
   const cerrado = {
     ...t,
     estado: "cerrado",
@@ -722,7 +733,7 @@ async function confirmarCierre() {
   delete cerrado._pendiente;
   caja.turnosPendientes = caja.turnosPendientes.filter((x) => x.id !== t.id);
   caja.turnosPendientes.push(cerrado);
-  caja.ultimoCierre = { contado, separado, cerrado_en: cerrado.cerrado_en, cerrado_por_nombre: cerrado.cerrado_por_nombre };
+  caja.ultimoCierre = { contado, separado, cerrado_en: cerrado.cerrado_en, cerrado_por_nombre: cerrado.cerrado_por_nombre, ...(finDelDia ? { del_dia: true } : {}) };
   caja.turno = null;
   // Los movimientos ya subidos de ese turno no hace falta guardarlos más en el dispositivo
   caja.movimientos = caja.movimientos.filter((m) => (m._pendiente && !m.anulado) || m.turno_id !== t.id);
@@ -731,27 +742,21 @@ async function confirmarCierre() {
   if (navigator.onLine) sincronizarTodo();
 
   const quedan = redondear(contado - separado);
-  const seguir = await dialogo({
-    icono: "✅",
-    titulo: "Turno cerrado",
-    texto: `${resultado}${separado ? `\n💼 Separado para los sobres: ${fmt(separado)}` : ""}\n\n¿Sigue otro turno hoy, o terminó el día?`,
-    textoSi: `Abrir siguiente turno con ${fmt(quedan)}`,
-    textoNo: "Terminó el día",
-    fijo: true
-  });
-  if (seguir) { abrirTurno(quedan); return; }
+  if (!finDelDia) {
+    abrirTurno(quedan);
+    avisar(`${resultado} · Turno cerrado. El siguiente arrancó con ${fmt(quedan)}.`);
+    return;
+  }
 
   // Cierre del día: mañana se arranca con el fondo
-  caja.ultimoCierre.del_dia = true;
-  guardarCaja();
-  renderizarCaja();
   const fondo = caja.config.fondo_inicial;
   await dialogo({
     icono: "🌙",
     titulo: "Día cerrado",
-    texto: quedan > fondo
-      ? `Dejá ${fmt(fondo)} en la caja para mañana y retirá ${fmt(quedan - fondo)}.\n\nMañana la caja se abre con ${fmt(fondo)} (se puede cambiar al abrir).`
-      : `Mañana la caja se abre con ${fmt(fondo)} (se puede cambiar al abrir).`,
+    texto: `${resultado}${separado ? `\n💼 Separado para los sobres: ${fmt(separado)}` : ""}\n\n`
+      + (quedan > fondo
+        ? `Dejá ${fmt(fondo)} en la caja para mañana y retirá ${fmt(quedan - fondo)}.\n\nMañana la caja se abre con ${fmt(fondo)} (se puede cambiar al abrir).`
+        : `Mañana la caja se abre con ${fmt(fondo)} (se puede cambiar al abrir).`),
     soloAceptar: true,
     textoSi: "Entendido"
   });
