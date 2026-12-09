@@ -84,6 +84,7 @@
       <h1>Almacén Khali</h1>
       <span class="subtexto"><span id="contador-productos">0 productos cargados</span> · <span id="usuario-actual"></span></span>
     </div>
+    <div id="cartel" class="cartel oculto" aria-live="off" title="Notas marcadas para el cartel"><span id="cartel-texto"></span></div>
     <div class="estado-red">
       <span id="badge-red" class="badge online">● Online</span>
       <span id="badge-pendientes" class="badge pendiente oculto">0 sin subir</span>
@@ -307,6 +308,7 @@
             <button type="button" data-color="celeste" class="celeste">🟦 Celeste</button>
           </div>
         </div>
+        <label class="check-cartel"><input type="checkbox" id="nota-cartel"> 📢 Que pase en el cartel de arriba</label>
         <div class="botones-form">
           <button type="button" id="btn-borrar-nota" class="btn-peligro oculto">🗑️ Borrar</button>
           <button type="button" id="btn-guardar-nota" class="btn-primario btn-grande">Guardar nota</button>

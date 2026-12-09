@@ -363,6 +363,7 @@ function cuandoFue(iso) {
 }
 
 function renderizarNotas() {
+  actualizarCartel();
   const cont = document.getElementById("lista-notas");
   const notas = [...fiadosDatos.notas].sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
   if (notas.length === 0) {
@@ -375,7 +376,7 @@ function renderizarNotas() {
     b.type = "button";
     b.className = `tarjeta-nota ${n.color || "amarillo"}`;
     b.innerHTML = `
-      <p>${esc(n.texto)}</p>
+      <p>${n.en_cartel ? '<span class="en-cartel" title="Pasa en el cartel">📢</span> ' : ""}${esc(n.texto)}</p>
       ${n.destacado ? `<span class="destacado">${esc(n.destacado)}</span>` : ""}
       <div class="item-sub">👤 ${esc(n.usuario_nombre || "-")} · 🕒 ${esc(cuandoFue(n.fecha))}${n._pendiente ? " · ⏳" : ""}<span>Editar</span></div>`;
     b.title = `Escrita el ${fechaHora(n.fecha)}` + (n.editada_por ? ` · editada por ${n.editada_por}` : "");
@@ -394,6 +395,7 @@ function abrirNota(nota = null) {
   document.getElementById("titulo-nota").textContent = nota ? `✏️ Nota de ${nota.usuario_nombre || "-"} · ${cuandoFue(nota.fecha)}` : "📌 Nueva nota";
   document.getElementById("nota-texto").value = nota?.texto || "";
   document.getElementById("nota-destacado").value = nota?.destacado || "";
+  document.getElementById("nota-cartel").checked = !!nota?.en_cartel;
   elegirColorNota(nota?.color || "amarillo");
   document.getElementById("btn-borrar-nota").classList.toggle("oculto", !nota);
   modalNota.classList.remove("oculto");
@@ -410,6 +412,7 @@ document.getElementById("btn-guardar-nota").addEventListener("click", () => {
     texto,
     destacado: document.getElementById("nota-destacado").value.trim(),
     color: notaColor,
+    en_cartel: document.getElementById("nota-cartel").checked,
     _pendiente: true
   };
   if (notaEditando) {
@@ -520,7 +523,11 @@ async function sincronizarFiados() {
   // 3) Notas: cambios y borradas
   const notas = fiadosDatos.notas.filter((n) => n._pendiente);
   if (notas.length) {
-    const resp = await subir("notas", notas.map(sinMarca));
+    const resp = await subir("notas", notas.map(sinMarca).map((n) => {
+      if (hayColumnaCartel) return n;
+      const { en_cartel, ...resto } = n; // falta el script 27
+      return resto;
+    }));
     if (!resp.ok) await lanzarErrorRespuesta(resp, "Error guardando notas");
     notas.forEach((n) => delete n._pendiente);
   }
@@ -538,6 +545,7 @@ async function sincronizarFiados() {
     bajarTodo("notas", "fecha.desc")
   ]);
   if (!clientes || !movsNube || !notasNube) return;
+  if (notasNube.length && "en_cartel" in notasNube[0]) marcarColumnaCartel();
   const mezclar = (local, nube) => {
     const pend = local.filter((x) => x._pendiente);
     const ids = new Set(pend.map((x) => x.id));
@@ -549,8 +557,65 @@ async function sincronizarFiados() {
   fiadosDatos.movs = mezclar(fiadosDatos.movs, movsNube.map((m) => ({ ...m, monto: Number(m.monto) })));
   fiadosDatos.notas = mezclar(fiadosDatos.notas, notasNube).filter((n) => !borradas.has(n.id));
   guardarFiadosLocal();
+  actualizarCartel();
   if (antes !== JSON.stringify([fiadosDatos.clientes, fiadosDatos.movs, fiadosDatos.notas]) && vistaActual === "caja") {
     renderizarFiados();
     renderizarNotas();
   }
 }
+
+
+// ==========================================
+// CARTEL DE NOTAS (arriba, como un cartel de luces)
+// Pasan de a una las notas marcadas con 📢.
+// ==========================================
+let hayColumnaCartel = localStorage.getItem("pos_col_cartel") === "si";
+function marcarColumnaCartel() {
+  if (!hayColumnaCartel) localStorage.setItem("pos_col_cartel", "si");
+  hayColumnaCartel = true;
+}
+
+let cartelTextos = [];
+let cartelIndice = 0;
+let cartelReloj = null;
+
+function actualizarCartel() {
+  const cartel = document.getElementById("cartel");
+  if (!cartel) return;
+  const textos = (fiadosDatos.notas || [])
+    .filter((n) => n.en_cartel)
+    .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)))
+    .map((n) => n.texto + (n.destacado ? `  ·  ${n.destacado}` : ""));
+  if (JSON.stringify(textos) === JSON.stringify(cartelTextos)) return; // nada cambió: no cortar el que está pasando
+  cartelTextos = textos;
+  cartelIndice = 0;
+  cartel.classList.toggle("oculto", textos.length === 0);
+  if (textos.length) mostrarSiguienteCartel();
+}
+
+function mostrarSiguienteCartel() {
+  const cartel = document.getElementById("cartel");
+  const span = document.getElementById("cartel-texto");
+  clearTimeout(cartelReloj);
+  if (!cartelTextos.length) return;
+  const texto = cartelTextos[cartelIndice % cartelTextos.length];
+  cartelIndice++;
+  span.textContent = texto;
+  span.classList.remove("pasando", "quieto");
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    span.classList.add("quieto"); // sin movimiento: cambia cada 6 segundos
+    cartelReloj = setTimeout(mostrarSiguienteCartel, 6000);
+    return;
+  }
+  void span.offsetWidth; // reiniciar la animación
+  const desde = cartel.clientWidth, hasta = -span.scrollWidth;
+  span.style.setProperty("--desde", `${desde}px`);
+  span.style.setProperty("--hasta", `${hasta}px`);
+  span.style.animationDuration = `${Math.max(6, (desde - hasta) / 75)}s`; // ~75 px por segundo
+  span.classList.add("pasando");
+}
+
+document.getElementById("cartel-texto")?.addEventListener("animationend", () => {
+  cartelReloj = setTimeout(mostrarSiguienteCartel, 400);
+});
+window.addEventListener("resize", () => { if (cartelTextos.length) { cartelIndice = Math.max(0, cartelIndice - 1); mostrarSiguienteCartel(); } });
