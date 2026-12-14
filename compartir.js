@@ -165,10 +165,16 @@ async function compartirImagenes(lista, titulo) {
   const archivos = [];
   for (let i = 0; i < paginas; i++) {
     const blob = await dibujarImagenPrecios(lista.slice(i * POR_IMAGEN, (i + 1) * POR_IMAGEN), titulo, i + 1, paginas);
-    const fecha = isoDia(new Date());
-    archivos.push(new File([blob], `precios-${fecha}${paginas > 1 ? `-${i + 1}` : ""}.png`, { type: "image/png" }));
+    archivos.push(new File([blob], `precios-${isoDia(new Date())}${paginas > 1 ? `-${i + 1}` : ""}.png`, { type: "image/png" }));
   }
-  const texto = `${titulo} (${new Date().toLocaleDateString("es-UY")})`;
+  await compartirArchivos(archivos, `${titulo} (${new Date().toLocaleDateString("es-UY")})`);
+}
+
+// Lo más directo posible:
+// 1) celular / Edge / Chrome: abre el menú de compartir → WhatsApp → el grupo
+// 2) si no hay menú: copia la imagen y abre WhatsApp, solo hay que pegar (Ctrl+V)
+// 3) último recurso: la descarga
+async function compartirArchivos(archivos, texto) {
   if (navigator.canShare && navigator.canShare({ files: archivos })) {
     try {
       await navigator.share({ files: archivos, text: texto });
@@ -177,7 +183,13 @@ async function compartirImagenes(lista, titulo) {
       if (err?.name === "AbortError") return; // cerró el menú de compartir
     }
   }
-  // Sin menú de compartir: se descargan las imágenes y se abre WhatsApp
+  if (archivos.length === 1 && navigator.clipboard?.write && window.ClipboardItem) {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": archivos[0] })]);
+      avisoPegarEnWhatsapp();
+      return;
+    } catch {}
+  }
   archivos.forEach((f) => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(f);
@@ -186,7 +198,168 @@ async function compartirImagenes(lista, titulo) {
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   });
   avisar("📥 Imagen descargada. Adjuntala en WhatsApp con el clip 📎.");
-  window.open("https://web.whatsapp.com/", "_blank", "noopener");
 }
+
+function avisoPegarEnWhatsapp() {
+  const modal = document.createElement("div");
+  modal.className = "modal";
+  modal.id = "modal-pegar";
+  modal.innerHTML = `<div class="modal-contenido modal-chico" style="text-align:center">
+    <div style="font-size:2.4rem">📋</div>
+    <h2 style="margin:6px 0">Imagen copiada</h2>
+    <p>Abrí el grupo en WhatsApp y apretá <strong>Ctrl + V</strong> para pegarla. Después, Enter.</p>
+    <div class="dialogo-botones">
+      <button type="button" class="btn-secundario" data-cerrar>Listo</button>
+      <button type="button" class="btn-primario" id="abrir-whatsapp">Abrir WhatsApp</button>
+    </div>
+  </div>`;
+  document.body.appendChild(modal);
+  const cerrar = () => modal.remove();
+  modal.querySelector("[data-cerrar]").addEventListener("click", cerrar);
+  modal.querySelector("#abrir-whatsapp").addEventListener("click", () => {
+    // Si está instalada la app de WhatsApp en la compu, abre esa; si no, WhatsApp Web
+    const t = Date.now();
+    window.location.href = "whatsapp://";
+    setTimeout(() => { if (!document.hidden && Date.now() - t < 2500) window.open("https://web.whatsapp.com/", "whatsapp"); }, 1200);
+    cerrar();
+  });
+}
+
+// ==========================================
+// COMPARTIR LA FICHA DE UN PRODUCTO (como una captura)
+// Sin costos ni ganancia: solo lo que ve cualquiera en la ficha.
+// ==========================================
+function cargarImagen(src) {
+  return new Promise((ok) => {
+    if (!src) return ok(null);
+    const img = new Image();
+    if (!src.startsWith("data:")) img.crossOrigin = "anonymous";
+    img.onload = () => ok(img);
+    img.onerror = () => ok(null);
+    img.src = src;
+  });
+}
+
+async function dibujarFicha(p, conFoto = true) {
+  const W = 1080, PAD = 64;
+  const foto = conFoto ? await cargarImagen(p.foto_url || p.foto) : null;
+  const FOTO_H = foto ? 560 : 0;
+  const datos = [];
+  datos.push(["Stock", formatoCantidad(p.stock, p) + (p.stock <= p.stock_minimo ? "  ⚠" : "")]);
+  datos.push(["Vencimiento", textoVencimiento(p.vencimiento)]);
+  if (p.proveedor_id) datos.push(["Proveedor", nombreProveedor(p.proveedor_id)]);
+  if (p.notas) datos.push(["Notas", p.notas]);
+  const extras = [];
+  const cambio = p.precio_anterior != null && p.precio_cambiado_en && Number(p.precio_anterior) !== Number(p.precio_venta) && cambioReciente(p, 24 * 7);
+  if (p.unidades_paquete && p.precio_paquete) extras.push(`📦 Pack x${p.unidades_paquete}: ${precioTexto(p.precio_paquete)} (${precioTexto(p.precio_paquete / p.unidades_paquete)} c/u)`);
+  if (p.precio_sugerido > 0) extras.push(`Precio sugerido por la marca: ${precioTexto(p.precio_sugerido)}`);
+
+  const c = document.createElement("canvas");
+  const g = c.getContext("2d");
+  const letra = (peso, tam) => `${peso} ${tam}px "Plus Jakarta Sans", system-ui, sans-serif`;
+  // Medir el nombre en varias líneas
+  g.font = letra(800, 56);
+  const lineas = partirTexto(g, p.nombre, W - PAD * 2).slice(0, 3);
+  const notasLineas = p.notas ? (g.font = letra(700, 30), partirTexto(g, p.notas, W - PAD * 2 - 40).slice(0, 4)) : [];
+  const H = 3000; // se dibuja en grande y al final se recorta a lo justo
+  c.width = W; c.height = H;
+
+  g.fillStyle = "#ffffff"; g.fillRect(0, 0, W, H);
+  // Cabecera: categoría y almacén
+  g.textBaseline = "middle"; g.textAlign = "left";
+  g.font = letra(700, 28);
+  const cat = p.categoria || "Sin categoría";
+  const anchoCat = g.measureText(cat).width + 40;
+  g.fillStyle = "#e0e7ff"; g.beginPath(); g.roundRect(PAD, 34, anchoCat, 52, 26); g.fill();
+  g.fillStyle = "#3730a3"; g.fillText(cat, PAD + 20, 61);
+  g.textAlign = "right"; g.font = letra(600, 26); g.fillStyle = "#94a3b8"; g.fillText("Almacén Khali", W - PAD, 61);
+
+  let y = 100;
+  if (foto) {
+    g.fillStyle = "#f1f5f9"; g.beginPath(); g.roundRect(PAD, y, W - PAD * 2, FOTO_H, 24); g.fill();
+    const escala = Math.min((W - PAD * 2 - 40) / foto.width, (FOTO_H - 40) / foto.height);
+    const fw = foto.width * escala, fh = foto.height * escala;
+    g.drawImage(foto, (W - fw) / 2, y + (FOTO_H - fh) / 2, fw, fh);
+    y += FOTO_H;
+  }
+  y += 40;
+  // Nombre
+  g.textAlign = "left"; g.textBaseline = "top"; g.fillStyle = "#0f172a"; g.font = letra(800, 56);
+  lineas.forEach((l) => { g.fillText(l, PAD, y); y += 68; });
+  g.font = letra(500, 28); g.fillStyle = "#94a3b8"; g.fillText(`#${p.codigo}`, PAD, y + 6); y += 50;
+  // Precio
+  g.font = letra(800, 104); g.fillStyle = "#16a34a";
+  const precio = precioTexto(p.precio_venta);
+  g.fillText(precio, PAD, y);
+  if (p.venta_por_peso) { const w = g.measureText(precio).width; g.font = letra(600, 36); g.fillStyle = "#64748b"; g.fillText("por kg", PAD + w + 16, y + 56); }
+  y += 130;
+  if (cambio) {
+    const sube = Number(p.precio_venta) > Number(p.precio_anterior);
+    g.font = letra(600, 30); g.fillStyle = sube ? "#dc2626" : "#16a34a";
+    g.fillText(`${sube ? "▲ Subió" : "▼ Bajó"} · antes ${precioTexto(p.precio_anterior)}`, PAD, y); y += 50;
+  }
+  g.font = letra(600, 30); g.fillStyle = "#334155";
+  extras.forEach((t) => { g.fillText(t, PAD, y); y += 50; });
+  y += 20;
+  // Datos en cajitas de a dos
+  const cajas = datos.filter(([k]) => k !== "Notas");
+  const anchoCaja = (W - PAD * 2 - 24) / 2;
+  cajas.forEach(([k, v], i) => {
+    const x = PAD + (i % 2) * (anchoCaja + 24), yy = y + Math.floor(i / 2) * 130;
+    const alerta = (k === "Stock" && p.stock <= p.stock_minimo) || (k === "Vencimiento" && (diasHastaVencimiento(p.vencimiento) ?? 99) <= 15);
+    g.fillStyle = alerta ? "#fef2f2" : "#f8fafc"; g.beginPath(); g.roundRect(x, yy, anchoCaja, 110, 18); g.fill();
+    g.font = letra(600, 24); g.fillStyle = "#64748b"; g.fillText(k, x + 24, yy + 20);
+    g.font = letra(800, 34); g.fillStyle = alerta ? "#b91c1c" : "#0f172a";
+    let txt = String(v); while (g.measureText(txt).width > anchoCaja - 48 && txt.length > 3) txt = txt.slice(0, -2);
+    g.fillText(txt + (txt !== String(v) ? "…" : ""), x + 24, yy + 58);
+  });
+  y += Math.ceil(cajas.length / 2) * 130;
+  if (p.notas) {
+    const hN = 70 + notasLineas.length * 40;
+    g.fillStyle = "#f8fafc"; g.beginPath(); g.roundRect(PAD, y, W - PAD * 2, hN, 18); g.fill();
+    g.font = letra(600, 24); g.fillStyle = "#64748b"; g.fillText("Notas", PAD + 24, y + 20);
+    g.font = letra(700, 30); g.fillStyle = "#0f172a";
+    notasLineas.forEach((l, i) => g.fillText(l, PAD + 24, y + 56 + i * 40));
+    y += hN + 20;
+  }
+  // Pie
+  y += 10;
+  g.font = letra(500, 24); g.fillStyle = "#94a3b8";
+  g.fillText(new Date().toLocaleString("es-UY", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }), PAD, y);
+  y += 70;
+  const final = document.createElement("canvas");
+  final.width = W; final.height = y;
+  final.getContext("2d").drawImage(c, 0, 0);
+  return await new Promise((ok) => {
+    try { final.toBlob((b) => ok(b), "image/png"); } catch { ok(null); } // foto de otro sitio sin permiso: se rehace sin foto
+  });
+}
+
+function partirTexto(g, texto, ancho) {
+  const palabras = String(texto).split(/\s+/), lineas = [];
+  let actual = "";
+  palabras.forEach((w) => {
+    const prueba = actual ? actual + " " + w : w;
+    if (g.measureText(prueba).width > ancho && actual) { lineas.push(actual); actual = w; } else actual = prueba;
+  });
+  if (actual) lineas.push(actual);
+  return lineas;
+}
+
+async function compartirFicha() {
+  const p = productosCache.find((x) => x.id === fichaProductoId);
+  if (!p) return;
+  const boton = document.getElementById("btn-compartir-ficha");
+  boton.disabled = true;
+  try {
+    let blob = await dibujarFicha(p, true);
+    if (!blob) blob = await dibujarFicha(p, false);
+    const nombre = p.nombre.normalize("NFD").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 40) || "producto";
+    await compartirArchivos([new File([blob], `${nombre}.png`, { type: "image/png" })], `${p.nombre}: ${precioTexto(p.precio_venta)}${p.venta_por_peso ? " el kg" : ""}`);
+  } finally {
+    boton.disabled = false;
+  }
+}
+document.getElementById("btn-compartir-ficha")?.addEventListener("click", compartirFicha);
 
 document.getElementById("btn-compartir-precios")?.addEventListener("click", abrirCompartirPrecios);
