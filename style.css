@@ -1382,3 +1382,17 @@ body.modo-noche .empleado-numeros > div { background: #0f1729; }
   .cartel { order: 3; flex-basis: 100%; margin: 6px 0 0; height: 32px; }
   .cartel span { font-size: 0.95rem; }
 }
+
+/* ==========================================
+   COMPARTIR PRECIOS
+   ========================================== */
+.compartir-rapidos { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+#compartir-buscar { width: 100%; margin-bottom: 8px; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 10px; font: inherit; }
+.compartir-lista { max-height: 46vh; overflow-y: auto; border: 1px solid var(--borde); border-radius: 10px; margin-bottom: 12px; }
+.compartir-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--borde); cursor: pointer; }
+.compartir-item:last-child { border-bottom: none; }
+.compartir-item input { width: 18px; height: 18px; flex: none; }
+.compartir-nombre { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.compartir-nombre small { color: var(--gris); font-size: 0.78rem; }
+.compartir-item strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+#modal-compartir .botones-form { align-items: center; justify-content: space-between; }

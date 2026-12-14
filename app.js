@@ -274,6 +274,8 @@ function guardarProductosRemotosEnLocal(productosRemotos, { completa = true, bor
           costo_paquete: rem.costo_paquete ?? null,
           unidades_compra: rem.unidades_compra ?? null,
           precio_sugerido: rem.precio_sugerido == null ? null : Number(rem.precio_sugerido),
+          precio_anterior: rem.precio_anterior == null ? null : Number(rem.precio_anterior),
+          precio_cambiado_en: rem.precio_cambiado_en || null,
           ...(("precio_sugerido" in rem) ? (marcarPrecioSugerido(), {}) : {}),
           ...(("boton_rapido" in rem) ? (marcarColumnasScript15(), {}) : {}),
           notas: rem.notas || "",
@@ -1209,6 +1211,14 @@ formProducto.addEventListener("submit", async (e) => {
     // Fecha de alta: la pone la nube (script 19); acá solo para verlo "nuevo" enseguida
     creado_en: anterior?.creado_en || (idExistente ? null : new Date().toISOString())
   };
+  // Si cambió el precio, recordarlo (para compartir "precios nuevos"); la nube lo confirma con el script 28
+  if (anterior && Number(anterior.precio_venta) !== producto.precio_venta) {
+    producto.precio_anterior = Number(anterior.precio_venta);
+    producto.precio_cambiado_en = new Date().toISOString();
+  } else if (anterior) {
+    producto.precio_anterior = anterior.precio_anterior ?? null;
+    producto.precio_cambiado_en = anterior.precio_cambiado_en ?? null;
+  }
 
   await guardarProductoDB(producto, "UPSERT");
   modalProducto.classList.add("oculto");
