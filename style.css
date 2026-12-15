@@ -1444,3 +1444,14 @@ body.modo-noche .esp-resumen > div { background: #0f1729; }
 .esp-boleta { display: inline-block; background: #fef3c7; color: #92400e; font-weight: 700; border-radius: 8px; padding: 4px 10px; margin-bottom: 8px; font-size: 0.9rem; }
 .tag-boleta { font-size: 0.9em; }
 body.modo-noche .esp-boleta { background: #78350f; color: #fef3c7; }
+
+/* Celular: los botones de abajo de la caja en dos columnas (sin salirse de la pantalla) */
+@media (max-width: 700px) {
+  .botones-fila { display: grid; grid-template-columns: 1fr 1fr; }
+  .botones-fila button { min-width: 0; white-space: normal; padding-left: 8px; padding-right: 8px; }
+  .botones-fila button.oculto { display: none; }
+  html, body { overflow-x: clip; max-width: 100%; }
+  .ticket-escaner { flex-wrap: wrap; }
+  .ticket-escaner input { flex: 1 1 0; min-width: 0; }
+  .btn-ticket-cliente { order: 3; flex: 1 1 100%; min-height: 42px; }
+}
