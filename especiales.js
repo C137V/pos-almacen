@@ -87,7 +87,7 @@ function dibujarEspeciales() {
     <div class="esp-layout">
       <div class="esp-clientes">
         ${clientes.map((x) => `<button type="button" class="esp-cliente ${x.id === clienteEspAbierto ? "activo" : ""}" data-cli="${x.id}">
-          <strong>${esc(x.nombre)}</strong><small>${preciosDeCliente(x.id).length} productos</small></button>`).join("")}
+          <strong>${esc(x.nombre)}${x.pide_boleta ? " 🧾" : ""}</strong><small>${preciosDeCliente(x.id).length} productos</small></button>`).join("")}
         ${permisos.dueno ? `<button type="button" class="btn-secundario" id="esp-nuevo">+ Nuevo cliente</button>` : ""}
         ${!clientes.length && !permisos.dueno ? `<p class="vacio">Todavía no hay clientes especiales.</p>` : ""}
       </div>
@@ -153,12 +153,13 @@ function htmlDetalleCliente(c) {
     : "";
   return `
     <div class="esp-cabecera">
-      <div><h3>${esc(c.nombre)}</h3>${c.nota ? `<p class="item-sub">${esc(c.nota)}</p>` : ""}</div>
+      <div><h3>${esc(c.nombre)}${c.pide_boleta ? ' <span class="tag-boleta" title="Pide boleta oficial">🧾</span>' : ""}</h3>${c.nota ? `<p class="item-sub">${esc(c.nota)}</p>` : ""}</div>
       <div class="esp-acciones">
         ${filas.length ? `<button type="button" class="btn-secundario" id="esp-compartir">📲 Compartir lista</button>` : ""}
-        ${dueno ? `<button type="button" class="btn-mini" id="esp-editar-cli">✎ Editar</button>` : ""}
+        ${dueno ? `<button type="button" class="btn-mini" id="esp-editar-cli">✎ Ficha</button>` : ""}
       </div>
     </div>
+    ${htmlFichaCliente(c)}
     ${resumen}
     ${dueno ? `<div class="esp-agregar"><input type="search" id="esp-buscar" placeholder="Agregar producto: escribí el nombre o el código…" autocomplete="off"><div id="esp-sugerencias" class="esp-sugerencias"></div></div>` : ""}
     ${filas.length ? `<div class="tabla-scroll"><table class="tabla-panel tabla-esp">
@@ -213,35 +214,97 @@ async function quitarPrecioEsp(c, productoId) {
   dibujarEspeciales();
 }
 
+// RUT uruguayo: 12 números, el último es el dígito verificador
+function rutValido(rut) {
+  const d = String(rut).replace(/\D/g, "");
+  if (d.length !== 12) return false;
+  const pesos_ = [4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+  const suma = pesos_.reduce((s, w, i) => s + w * Number(d[i]), 0);
+  let dv = 11 - (suma % 11);
+  if (dv === 11) dv = 0;
+  if (dv === 10) return false;
+  return dv === Number(d[11]);
+}
+
+const FORMAS_PAGO = ["", "Efectivo", "Transferencia", "Débito / crédito", "Cuenta corriente (paga después)"];
+
 function editarClienteEsp(c) {
+  const v = (k) => esc(c?.[k] || "");
   const modal = document.createElement("div");
   modal.className = "modal";
   modal.id = "modal-cliente-esp";
-  modal.innerHTML = `<div class="modal-contenido modal-chico">
-    <div class="modal-header"><h2>${c ? "Editar cliente" : "Nuevo cliente"}</h2><button type="button" class="btn-cerrar" data-cerrar>✕</button></div>
-    <div class="campo"><label for="esp-nombre">Nombre</label><input type="text" id="esp-nombre" value="${esc(c?.nombre || "")}" placeholder="Ej: Zarachanita"></div>
-    <div class="campo"><label for="esp-nota">Nota (opcional)</label><input type="text" id="esp-nota" value="${esc(c?.nota || "")}" placeholder="Ej: compra los lunes, paga en efectivo"></div>
+  modal.innerHTML = `<div class="modal-contenido">
+    <div class="modal-header"><h2>${c ? "Ficha del cliente" : "Nuevo cliente"}</h2><button type="button" class="btn-cerrar" data-cerrar>✕</button></div>
+    <div class="fila-doble">
+      <div class="campo"><label for="esp-nombre">Nombre (como lo llamás)</label><input type="text" id="esp-nombre" value="${v("nombre")}" placeholder="Ej: Zarachanita"></div>
+      <div class="campo"><label for="esp-contacto">Persona de contacto</label><input type="text" id="esp-contacto" value="${v("contacto")}" placeholder="Ej: Marta"></div>
+    </div>
+    <label class="check-cartel"><input type="checkbox" id="esp-boleta" ${c?.pide_boleta ? "checked" : ""}> 🧾 Pide boleta oficial (factura con RUT)</label>
+    <div class="fila-doble">
+      <div class="campo"><label for="esp-razon">Razón social</label><input type="text" id="esp-razon" value="${v("razon_social")}" placeholder="Ej: Zarachanita S.R.L."></div>
+      <div class="campo"><label for="esp-rut">RUT</label><input type="text" id="esp-rut" value="${v("rut")}" inputmode="numeric" placeholder="12 números"><small id="esp-rut-aviso" class="item-sub"></small></div>
+    </div>
+    <div class="campo"><label for="esp-direccion">Dirección</label><input type="text" id="esp-direccion" value="${v("direccion")}" placeholder="Calle, número, barrio"></div>
+    <div class="fila-doble">
+      <div class="campo"><label for="esp-telefono">Teléfono / WhatsApp</label><input type="tel" id="esp-telefono" value="${v("telefono")}" placeholder="09X XXX XXX"></div>
+      <div class="campo"><label for="esp-email">Correo (para mandar la boleta)</label><input type="email" id="esp-email" value="${v("email")}" placeholder="opcional"></div>
+    </div>
+    <div class="fila-doble">
+      <div class="campo"><label for="esp-pago">Cómo paga normalmente</label><select id="esp-pago">${FORMAS_PAGO.map((f) => `<option value="${esc(f)}" ${f === (c?.forma_pago || "") ? "selected" : ""}>${f || "—"}</option>`).join("")}</select></div>
+      <div class="campo"><label for="esp-nota">Nota</label><input type="text" id="esp-nota" value="${v("nota")}" placeholder="Ej: compra los lunes, entregar antes de las 10"></div>
+    </div>
     <div class="dialogo-botones">
       ${c ? `<button type="button" class="btn-secundario" id="esp-borrar">Borrar cliente</button>` : ""}
       <button type="button" class="btn-primario" id="esp-guardar">Guardar</button>
     </div>
   </div>`;
   document.body.appendChild(modal);
+  const $ = (id) => modal.querySelector(id);
   modal.querySelectorAll("[data-cerrar]").forEach((b) => b.addEventListener("click", () => modal.remove()));
-  setTimeout(() => modal.querySelector("#esp-nombre").focus(), 50);
-  modal.querySelector("#esp-guardar").addEventListener("click", async () => {
-    const nombre = modal.querySelector("#esp-nombre").value.trim();
+  setTimeout(() => $("#esp-nombre").focus(), 50);
+  const revisarRut = () => {
+    const r = $("#esp-rut").value.trim();
+    const aviso = $("#esp-rut-aviso");
+    if (!r) { aviso.textContent = ""; aviso.className = "item-sub"; return; }
+    const ok = rutValido(r);
+    aviso.textContent = ok ? "✓ RUT válido" : "⚠ Revisá el RUT: no cierra el dígito verificador";
+    aviso.className = ok ? "item-sub verde" : "item-sub ambar";
+  };
+  $("#esp-rut").addEventListener("input", revisarRut);
+  revisarRut();
+  $("#esp-guardar").addEventListener("click", async () => {
+    const nombre = $("#esp-nombre").value.trim();
     if (!nombre) { sacudir("esp-nombre"); return; }
-    const fila = { id: c?.id || crypto.randomUUID(), nombre, nota: modal.querySelector("#esp-nota").value.trim(), activo: true };
-    if (!(await pedirNube("clientes_especiales?on_conflict=id", "POST", fila, { Prefer: "resolution=merge-duplicates,return=minimal" }))) return;
+    const pideBoleta = $("#esp-boleta").checked;
+    const rut = $("#esp-rut").value.replace(/\D/g, "");
+    if (pideBoleta && !rut) { avisar("Si pide boleta oficial, cargale el RUT."); sacudir("esp-rut"); return; }
+    const fila = {
+      id: c?.id || crypto.randomUUID(), nombre, activo: true,
+      nota: $("#esp-nota").value.trim(), contacto: $("#esp-contacto").value.trim(),
+      razon_social: $("#esp-razon").value.trim(), rut, direccion: $("#esp-direccion").value.trim(),
+      telefono: $("#esp-telefono").value.trim(), email: $("#esp-email").value.trim(),
+      forma_pago: $("#esp-pago").value, pide_boleta: pideBoleta
+    };
+    const resp = await fetch(`${SUPABASE_URL}/rest/v1/clientes_especiales?on_conflict=id`, {
+      method: "POST",
+      headers: headersSupabase({ "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" }),
+      body: JSON.stringify(fila)
+    }).catch(() => null);
+    if (!resp) { avisar("Para guardar la ficha hace falta internet."); return; }
+    if (!resp.ok) {
+      const t = await resp.text().catch(() => "");
+      avisar(resp.status === 404 ? "Falta correr el script 29_precios_especiales.sql."
+        : /column|rut|pide_boleta/i.test(t) ? "Falta correr el script 30_ficha_cliente.sql en Supabase." : "No se pudo guardar. Probá de nuevo.");
+      return;
+    }
     especiales.clientes = [...especiales.clientes.filter((x) => x.id !== fila.id), fila];
     guardarEspecialesLocal();
     clienteEspAbierto = fila.id;
     modal.remove();
     dibujarEspeciales();
   });
-  modal.querySelector("#esp-borrar")?.addEventListener("click", async () => {
-    const ok = await dialogo({ icono: "🗑️", titulo: `¿Borrar a ${c.nombre}?`, texto: "Se borra el cliente y su lista de precios.", textoSi: "Borrar", peligro: true });
+  $("#esp-borrar")?.addEventListener("click", async () => {
+    const ok = await dialogo({ icono: "🗑️", titulo: `¿Borrar a ${c.nombre}?`, texto: "Se borra el cliente, su ficha y su lista de precios.", textoSi: "Borrar", peligro: true });
     if (!ok) return;
     if (!(await pedirNube(`clientes_especiales?id=eq.${c.id}`, "DELETE"))) return;
     especiales.clientes = especiales.clientes.filter((x) => x.id !== c.id);
@@ -251,6 +314,27 @@ function editarClienteEsp(c) {
     modal.remove();
     dibujarEspeciales();
   });
+}
+
+// La ficha a la vista, arriba de la lista de precios
+function htmlFichaCliente(c) {
+  const rutFmt = c.rut ? String(c.rut).replace(/^(\d{2})(\d{6})(\d{3})(\d)$/, "$1 $2 $3 $4") : "";
+  const tel = String(c.telefono || "").replace(/\D/g, "");
+  const whatsapp = tel ? `https://wa.me/${tel.startsWith("598") ? tel : "598" + tel.replace(/^0/, "")}` : "";
+  const datos = [
+    c.razon_social && ["Razón social", esc(c.razon_social)],
+    c.rut && ["RUT", esc(rutFmt) + (rutValido(c.rut) ? "" : ' <span class="ambar" title="No cierra el dígito verificador">⚠</span>')],
+    c.direccion && ["Dirección", esc(c.direccion)],
+    c.contacto && ["Contacto", esc(c.contacto)],
+    c.telefono && ["Teléfono", `${esc(c.telefono)}${whatsapp ? ` <a href="${whatsapp}" target="_blank" rel="noopener">WhatsApp</a>` : ""}`],
+    c.email && ["Correo", `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`],
+    c.forma_pago && ["Paga con", esc(c.forma_pago)]
+  ].filter(Boolean);
+  if (!datos.length && !c.pide_boleta) return permisos.dueno ? `<p class="item-sub">Sin datos en la ficha. Tocá "✎ Ficha" para cargar RUT, dirección y demás.</p>` : "";
+  return `<div class="esp-ficha">
+    ${c.pide_boleta ? `<div class="esp-boleta">🧾 Pide boleta oficial${c.rut ? ` · RUT ${esc(rutFmt)}` : ""}</div>` : ""}
+    <dl>${datos.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
+  </div>`;
 }
 
 // Compartir su lista de precios (imagen), con lo mismo que "Compartir precios"
@@ -288,7 +372,8 @@ function repreciarTicket() {
 }
 
 function elegirClienteTicket(c) {
-  ticketCliente = c ? { id: c.id, nombre: c.nombre } : null;
+  ticketCliente = c ? { id: c.id, nombre: c.nombre, pide_boleta: !!c.pide_boleta, rut: c.rut || "", razon_social: c.razon_social || "" } : null;
+  if (c?.pide_boleta) avisar(`🧾 ${c.nombre} pide boleta oficial${c.rut ? ` · RUT ${c.rut}` : ""}${c.razon_social ? ` · ${c.razon_social}` : ""}`);
   if (ticketCliente) localStorage.setItem(CLAVE_TICKET_CLIENTE, JSON.stringify(ticketCliente));
   else localStorage.removeItem(CLAVE_TICKET_CLIENTE);
   repreciarTicket();

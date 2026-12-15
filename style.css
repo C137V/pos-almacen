@@ -1436,3 +1436,11 @@ body.modo-noche .esp-resumen > div { background: #0f1729; }
   .esp-cliente { flex: none; }
   .esp-resumen { grid-template-columns: 1fr 1fr 1fr; }
 }
+
+.esp-ficha { border: 1px solid var(--borde); border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; }
+.esp-ficha dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 16px; margin: 0; }
+.esp-ficha dt { font-size: 0.72rem; color: var(--gris); font-weight: 600; }
+.esp-ficha dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.esp-boleta { display: inline-block; background: #fef3c7; color: #92400e; font-weight: 700; border-radius: 8px; padding: 4px 10px; margin-bottom: 8px; font-size: 0.9rem; }
+.tag-boleta { font-size: 0.9em; }
+body.modo-noche .esp-boleta { background: #78350f; color: #fef3c7; }

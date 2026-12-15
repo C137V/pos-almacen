@@ -270,7 +270,7 @@ function renderizarTicket(resaltarId = null) {
   if (chip) {
     const cli = typeof ticketCliente !== "undefined" ? ticketCliente : null;
     chip.classList.toggle("activo", !!cli);
-    chip.innerHTML = cli ? `🤝 ${esc(cli.nombre)} <span aria-hidden="true">✕</span>` : "🤝 Cliente especial";
+    chip.innerHTML = cli ? `🤝 ${esc(cli.nombre)}${cli.pide_boleta ? " 🧾" : ""} <span aria-hidden="true">✕</span>` : "🤝 Cliente especial";
     chip.title = cli ? "Sacar el cliente (vuelven los precios normales)" : "Cobrar con los precios especiales de un cliente";
     chip.classList.toggle("oculto", !cli && (typeof clientesEspActivos !== "function" || !clientesEspActivos().length));
   }
