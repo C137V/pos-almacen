@@ -38,7 +38,8 @@ function itemsDelTicket() {
 function resumenTicket() {
   const enOrden = [...ticket].reverse(); // en el orden en que se escanearon
   const partes = enOrden.slice(0, 3).map((l) => `${l.nombre}${l.paquete ? " (paq.)" : ""} ${l.por_kilo ? cantidadTexto(l) : "×" + l.cantidad}`);
-  return partes.join(", ") + (ticket.length > 3 ? ` y ${ticket.length - 3} más` : "");
+  const cliente = typeof ticketCliente !== "undefined" && ticketCliente ? `🤝 ${ticketCliente.nombre}: ` : "";
+  return cliente + partes.join(", ") + (ticket.length > 3 ? ` y ${ticket.length - 3} más` : "");
 }
 
 function unidadesTicket() {
@@ -47,6 +48,7 @@ function unidadesTicket() {
 
 function vaciarTicket() {
   ticket = [];
+  if (typeof elegirClienteTicket === "function" && ticketCliente) { ticketCliente = null; localStorage.removeItem("pos_ticket_cliente"); }
   guardarTicket();
   renderizarTicket();
 }
@@ -136,7 +138,9 @@ async function agregarProductoAlTicket(prod, desdeEscaner = false) {
     if (r === true) return agregarPaqueteAlTicket(prod);
     if (r !== "tercero") return;
   }
-  let precio = redondear(Number(prod.precio_venta) || 0);
+  const precioNormal = redondear(Number(prod.precio_venta) || 0);
+  let precio = redondear(typeof precioParaTicket === "function" ? precioParaTicket(prod) : precioNormal);
+  const especial = typeof ticketCliente !== "undefined" && !!ticketCliente && precioEspecial(ticketCliente.id, prod.id) != null;
   if (!(precio > 0)) {
     precio = await pedirPrecio(prod.nombre);
     if (!precio) return;
@@ -144,14 +148,14 @@ async function agregarProductoAlTicket(prod, desdeEscaner = false) {
   if (prod.venta_por_peso) {
     const kg = await pedirPeso({ ...prod, precio_venta: precio });
     if (!kg) return;
-    ticket.unshift({ id: nuevoId(), producto_id: prod.id, codigo: prod.codigo, nombre: prod.nombre, precio, cantidad: kg, por_kilo: true });
+    ticket.unshift({ id: nuevoId(), producto_id: prod.id, codigo: prod.codigo, nombre: prod.nombre, precio, cantidad: kg, por_kilo: true, especial, precio_normal: precioNormal });
   } else {
     const ya = ticket.find((l) => l.producto_id === prod.id && !l.por_kilo && !l.paquete && l.precio === precio);
     if (ya) {
       ya.cantidad += 1;
       ticket = [ya, ...ticket.filter((l) => l !== ya)]; // lo último escaneado queda arriba
     } else {
-      ticket.unshift({ id: nuevoId(), producto_id: prod.id, codigo: prod.codigo, nombre: prod.nombre, precio, cantidad: 1, por_kilo: false });
+      ticket.unshift({ id: nuevoId(), producto_id: prod.id, codigo: prod.codigo, nombre: prod.nombre, precio, cantidad: 1, por_kilo: false, especial, precio_normal: precioNormal });
     }
   }
   guardarTicket();
@@ -251,7 +255,7 @@ function renderizarTicket(resaltarId = null) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "rapido";
-    b.innerHTML = `${esc(p.nombre)}<small>${fmt(p.precio_venta)}${p.venta_por_peso ? "/kg" : ""}</small>`;
+    b.innerHTML = `${esc(p.nombre)}<small>${fmt(typeof precioParaTicket === "function" ? precioParaTicket(p) : p.precio_venta)}${p.venta_por_peso ? "/kg" : ""}</small>`;
     b.addEventListener("click", () => agregarProductoAlTicket(p));
     rap.appendChild(b);
   });
@@ -261,6 +265,15 @@ function renderizarTicket(resaltarId = null) {
   libre.innerHTML = "+ Monto libre<small>sin producto</small>";
   libre.addEventListener("click", () => agregarMontoLibre());
   rap.appendChild(libre);
+
+  const chip = document.getElementById("btn-ticket-cliente");
+  if (chip) {
+    const cli = typeof ticketCliente !== "undefined" ? ticketCliente : null;
+    chip.classList.toggle("activo", !!cli);
+    chip.innerHTML = cli ? `🤝 ${esc(cli.nombre)} <span aria-hidden="true">✕</span>` : "🤝 Cliente especial";
+    chip.title = cli ? "Sacar el cliente (vuelven los precios normales)" : "Cobrar con los precios especiales de un cliente";
+    chip.classList.toggle("oculto", !cli && (typeof clientesEspActivos !== "function" || !clientesEspActivos().length));
+  }
 
   const cont = document.getElementById("ticket-lineas");
   cont.innerHTML = "";
@@ -275,7 +288,7 @@ function renderizarTicket(resaltarId = null) {
       ${foto}
       <div class="linea-info">
         <strong>${esc(l.nombre)}</strong>
-        <div class="item-sub">${l.paquete ? `📦 ${esc(l.texto_paquete)} · ${fmt(l.precio)} c/u` : `${fmt(l.precio)}${l.por_kilo ? " el kg" : " c/u"}`}${quedan}</div>
+        <div class="item-sub">${l.paquete ? `📦 ${esc(l.texto_paquete)} · ${fmt(l.precio)} c/u` : `${fmt(l.precio)}${l.por_kilo ? " el kg" : " c/u"}`}${l.especial ? ` <span class="tag-especial">🤝 especial${l.precio_normal && l.precio_normal !== l.precio ? ` · normal ${fmt(l.precio_normal)}` : ""}</span>` : ""}${quedan}</div>
       </div>
       <div class="linea-cant">
         ${l.por_kilo

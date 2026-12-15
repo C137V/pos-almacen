@@ -1396,3 +1396,43 @@ body.modo-noche .empleado-numeros > div { background: #0f1729; }
 .compartir-nombre small { color: var(--gris); font-size: 0.78rem; }
 .compartir-item strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
 #modal-compartir .botones-form { align-items: center; justify-content: space-between; }
+
+/* ==========================================
+   PRECIOS ESPECIALES POR CLIENTE
+   ========================================== */
+.modal-ancho { max-width: 1000px; width: 96vw; }
+.esp-layout { display: grid; grid-template-columns: 230px 1fr; gap: 18px; }
+.esp-clientes, .esp-elegir { display: flex; flex-direction: column; gap: 6px; }
+.esp-cliente { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 10px; background: #fff; cursor: pointer; font: inherit; color: inherit; }
+.esp-cliente small { color: var(--gris); font-size: 0.78rem; }
+.esp-cliente.activo { border-color: #2563eb; background: #eff6ff; }
+.esp-cliente:hover { border-color: #93c5fd; }
+.esp-cabecera { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
+.esp-cabecera h3 { margin: 0; font-size: 1.3rem; }
+.esp-acciones { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.esp-resumen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 4px; }
+.esp-resumen > div { background: var(--fondo); border-radius: 10px; padding: 8px 12px; display: flex; flex-direction: column; }
+.esp-resumen span { font-size: 0.75rem; color: var(--gris); font-weight: 600; }
+.esp-resumen strong { font-size: 1.25rem; }
+.esp-agregar { position: relative; margin: 12px 0; }
+#esp-buscar { width: 100%; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 10px; font: inherit; }
+.esp-sugerencias { display: flex; flex-direction: column; }
+.esp-sugerencia { display: flex; justify-content: space-between; gap: 10px; padding: 9px 12px; border: none; border-bottom: 1px solid var(--borde); background: #fff; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.esp-sugerencia:hover { background: #f1f5f9; }
+.tabla-scroll { overflow-x: auto; }
+.tabla-esp td, .tabla-esp th { vertical-align: middle; }
+.tabla-esp .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tabla-esp .tachado { color: var(--gris); text-decoration: line-through; font-size: 0.82rem; }
+.esp-precio { width: 100px; padding: 6px 8px; border: 1px solid var(--borde); border-radius: 8px; font: inherit; font-weight: 700; text-align: right; }
+.tag-especial { display: inline-block; font-size: 0.72rem; font-weight: 700; background: #ede9fe; color: #5b21b6; border-radius: 6px; padding: 1px 6px; }
+.btn-ticket-cliente { white-space: nowrap; font-size: 0.95rem !important; padding-left: 14px; padding-right: 14px; }
+.btn-ticket-cliente.activo { background: #ede9fe; border-color: #8b5cf6; color: #5b21b6; font-weight: 700; }
+body.modo-noche .esp-cliente, body.modo-noche .esp-sugerencia { background: #131c2e; }
+body.modo-noche .esp-cliente.activo { background: #1e3a8a; }
+body.modo-noche .esp-resumen > div { background: #0f1729; }
+@media (max-width: 700px) {
+  .esp-layout { grid-template-columns: 1fr; }
+  .esp-clientes { flex-direction: row; overflow-x: auto; }
+  .esp-cliente { flex: none; }
+  .esp-resumen { grid-template-columns: 1fr 1fr 1fr; }
+}

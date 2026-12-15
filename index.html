@@ -174,6 +174,7 @@
           <div class="ticket-escaner">
             <input type="text" id="ticket-codigo" placeholder="🔍 Escaneá, o escribí código o nombre" autocomplete="off" enterkeyhint="done">
             <button type="button" id="btn-ticket-camara" class="btn-secundario" title="Escanear con la cámara">📷</button>
+            <button type="button" id="btn-ticket-cliente" class="btn-secundario btn-ticket-cliente oculto">🤝 Cliente especial</button>
           </div>
           <div id="ticket-sugerencias" class="ticket-sugerencias oculto"></div>
           <div id="ticket-rapidos" class="ticket-rapidos"></div>
@@ -192,6 +193,7 @@
         </div>
         <div class="botones-fila">
           <button type="button" id="btn-cerrar-turno" class="btn-secundario">🔒 Cerrar turno / Arqueo</button>
+          <button type="button" id="btn-especiales" class="btn-secundario">🤝 Precios especiales</button>
           <button type="button" id="btn-sobres" class="btn-secundario">💼 Sobres</button>
           <button type="button" id="btn-config-caja" class="btn-secundario oculto">⚙️ Configuración</button>
         </div>
@@ -939,6 +941,7 @@
   <script src="ticket.js"></script>
   <script src="fiados.js"></script>
   <script src="sobres.js"></script>
+  <script src="especiales.js"></script>
   <script src="compartir.js"></script>
   <script src="personal.js"></script>
   <script src="panel.js"></script>
