@@ -720,12 +720,20 @@ async function importarArchivo(archivo) {
 // ---------- Botones ----------
 const inputImportar = document.getElementById("input-importar");
 
-document.getElementById("btn-exportar").addEventListener("click", () => {
+document.getElementById("btn-exportar").addEventListener("click", async () => {
   if (!permisos.dueno) return;
   if (productosCache.length === 0) {
     avisar("No hay productos para respaldar.");
     return;
   }
+  const ok = await dialogo({
+    icono: "📥",
+    titulo: "¿Descargar el respaldo en Excel?",
+    texto: `Se descarga un archivo con los ${productosCache.length} productos (precios, costos, stock y demás).\nNo cambia nada en la app.`,
+    textoSi: "Descargar",
+    textoNo: "Cancelar"
+  });
+  if (!ok) return;
   exportarRespaldo();
 });
 
