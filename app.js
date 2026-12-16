@@ -1300,6 +1300,7 @@ function obtenerFiltrados() {
 
     if (!coincideTexto) return false;
     if (filtroActual === "bajo-stock") return p.stock <= p.stock_minimo;
+    if (filtroActual === "sin-costo") return sinCosto(p);
     if (filtroActual === "por-vencer") {
       const dias = diasHastaVencimiento(p.vencimiento);
       return dias !== null && dias <= 15;
@@ -1311,6 +1312,9 @@ function obtenerFiltrados() {
   if (orden === "nombre") lista.sort((a, b) => esNuevo(b) - esNuevo(a));
   return lista;
 }
+
+// Le falta el precio de costo (se cargó rápido, sin la boleta)
+const sinCosto = (p) => !(Number(p.costo) > 0) && !(Number(p.costo_paquete) > 0);
 
 // Lista de categorías del filtro y botón "Nuevos" (solo si hay)
 function actualizarFiltrosProductos() {
@@ -1325,6 +1329,11 @@ function actualizarFiltrosProductos() {
   btn.classList.toggle("oculto", nuevos === 0);
   btn.textContent = `✨ Nuevos (${nuevos})`;
   if (!nuevos && filtroActual === "nuevos") document.querySelector('.filtro-btn[data-filtro="todos"]').click();
+  // "Sin costo": solo para quien ve costos, y solo si falta alguno
+  const faltan = permisos.costos ? productosCache.filter(sinCosto).length : 0;
+  const btnCosto = document.getElementById("filtro-sin-costo");
+  btnCosto.classList.toggle("oculto", faltan === 0 && filtroActual !== "sin-costo");
+  btnCosto.textContent = `Sin costo (${faltan})`;
 }
 
 function renderizarLista() {

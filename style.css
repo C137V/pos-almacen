@@ -1455,3 +1455,7 @@ body.modo-noche .esp-boleta { background: #78350f; color: #fef3c7; }
   .ticket-escaner input { flex: 1 1 0; min-width: 0; }
   .btn-ticket-cliente { order: 3; flex: 1 1 100%; min-height: 42px; }
 }
+
+.filtro-btn.sin-costo { border-color: #fcd34d; color: #92400e; }
+.filtro-btn.sin-costo.activo { background: #f59e0b; border-color: #f59e0b; color: #fff; }
+body.modo-noche .filtro-btn.sin-costo { color: #fbbf24; border-color: #92400e; }
