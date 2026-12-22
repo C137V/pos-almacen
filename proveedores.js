@@ -81,7 +81,7 @@ function cambiarVista(vista) {
   if (vista === "caja") renderizarCaja();
   if (vista === "proveedores") renderizarProveedores();
   if (vista === "pedidos") renderizarPedidos();
-  if (vista === "panel") cargarPanel();
+  if (vista === "panel") (typeof abrirPanel === "function" ? abrirPanel : cargarPanel)();
   if (vista === "personal" && typeof cargarPersonal === "function") cargarPersonal();
   if (typeof enfocarVista === "function") setTimeout(() => enfocarVista(vista), 30);
 }

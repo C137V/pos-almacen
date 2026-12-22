@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="tema.css">
+  <link rel="stylesheet" href="paneldueno.css">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#1e293b">
   <!-- Librería liviana para leer códigos de barras con la cámara -->
@@ -490,6 +491,8 @@
     </section>
 
     <section id="vista-panel" class="oculto">
+      <div id="panel-v2"></div>
+      <div id="panel-v1" class="oculto">
       <div class="panel-barra">
         <div>
           <strong>📊 Panel del almacén</strong>
@@ -499,6 +502,7 @@
           <input type="date" id="panel-fecha">
           <button type="button" id="btn-panel-hoy" class="btn-mini ambar">Hoy</button>
           <button type="button" id="btn-panel-actualizar" class="btn-mini">🔄 Actualizar</button>
+          <button type="button" id="btn-panel-v2" class="btn-mini">✨ Ver el panel nuevo</button>
         </div>
       </div>
       <div id="panel-resumen-avisos"></div>
@@ -508,6 +512,7 @@
         <summary>📋 Más detalle y control: el día elegido, el mes, personas, cierres y fiados cancelados</summary>
         <div id="panel-contenido"></div>
       </details>
+      </div>
     </section>
 
     <!-- ===== VISTA PROVEEDORES ===== -->
@@ -948,6 +953,7 @@
   <script src="panel.js"></script>
   <script src="grafico.js"></script>
   <script src="panelnuevo.js"></script>
+  <script src="paneldueno.js"></script>
   <script src="navegacion.js"></script>
   <script src="presencia.js"></script>
 </body>

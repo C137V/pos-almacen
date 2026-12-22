@@ -1,0 +1,154 @@
+/* Panel del dueño, versión 2. Todo empieza con #panel-v2 para no tocar el resto de la app. */
+#panel-v2 { font-variant-numeric: tabular-nums; color: #0f172a; }
+#panel-v2 h2, #panel-v2 h3, #panel-v2 h4, #panel-v2 p, #panel-v2 ul { margin: 0; }
+#panel-v2 button { font: inherit; cursor: pointer; }
+#panel-v2 button:focus-visible, #panel-v2 input:focus-visible { outline: 3px solid #60a5fa; outline-offset: 2px; }
+#panel-v2 h3 { font-size: 1.15rem; font-weight: 800; }
+#panel-v2 .pd-nota { font-size: 0.88rem; line-height: 1.45; color: #475569; margin-top: 2px; }
+#panel-v2 .pd-vacio { font-size: 0.95rem; color: #475569; padding: 18px 0; }
+#panel-v2 .pd-grande { display: block; font-size: 2.1rem; line-height: 1.2; font-weight: 800; letter-spacing: -0.02em; }
+#pd-cuerpo { display: grid; gap: 18px; }
+#pd-cuerpo.pd-cargando { opacity: 0.5; pointer-events: none; }
+#panel-v2 .pd-caja { background: #fff; border-radius: 18px; padding: 20px; min-width: 0; }
+
+/* Cabecera */
+#panel-v2 .pd-cabecera { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 18px; }
+#panel-v2 .pd-saludo { flex: 1 1 260px; }
+#panel-v2 .pd-saludo h2 { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.02em; }
+#panel-v2 .pd-fecha { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: #334155; }
+#panel-v2 .pd-fecha button { width: 44px; height: 44px; border: 0; border-radius: 10px; background: #fff; font-size: 1.3rem; color: #0f172a; }
+#panel-v2 .pd-fecha button:disabled { opacity: 0.35; cursor: default; }
+#panel-v2 .pd-fecha span { font-size: 0.85rem; color: #475569; }
+#panel-v2 .pd-modos { display: flex; background: #dbe3ee; border-radius: 12px; padding: 4px; }
+#panel-v2 .pd-modos button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 9px; background: transparent; color: #334155; font-weight: 700; }
+#panel-v2 .pd-modos button[aria-pressed="true"] { background: #fff; color: #0f172a; }
+#panel-v2 .pd-acciones { display: flex; gap: 4px; }
+#panel-v2 .pd-acciones button { min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: #1d4ed8; font-size: 0.88rem; font-weight: 700; }
+
+/* La cuenta */
+#panel-v2 .pd-cuenta { background: #1e293b; color: #fff; border-radius: 20px; padding: 20px; }
+#panel-v2 .pd-pasos { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+#panel-v2 .pd-pasos button { display: block; text-align: left; padding: 13px; border-radius: 14px; border: 2px solid transparent; background: transparent; color: #fff; min-width: 0; }
+#panel-v2 .pd-pasos button:hover { background: #283548; }
+#panel-v2 .pd-pasos button[aria-pressed="true"] { background: #334155; border-color: var(--c); }
+#panel-v2 .pd-pasos span { display: block; font-size: 0.9rem; font-weight: 600; color: #e2e8f0; }
+#panel-v2 .pd-pasos strong { display: block; font-size: clamp(1.35rem, 2.2vw, 2rem); line-height: 1.3; font-weight: 800; letter-spacing: -0.03em; color: var(--c); }
+#panel-v2 .pd-pasos small { display: block; font-size: 0.82rem; line-height: 1.35; color: #cbd5e1; }
+#panel-v2 .pd-tramos { display: flex; gap: 3px; height: 22px; margin-top: 16px; }
+#panel-v2 .pd-tramos i { min-width: 4px; border-radius: 4px; transition: opacity 0.2s ease; }
+#panel-v2 .pd-tramos i.tenue { opacity: 0.45; }
+#panel-v2 .pd-tramos.chico { height: 16px; margin: 14px 0 6px; }
+#panel-v2 .pd-cuenta p { margin-top: 14px; font-size: 1rem; line-height: 1.5; color: #f1f5f9; min-height: 3em; max-width: 95ch; }
+
+/* Gráfico */
+#panel-v2 .pd-grafico { display: grid; grid-template-columns: minmax(0, 3fr) minmax(240px, 1fr); gap: 20px; }
+#panel-v2 .pd-izq { min-width: 0; }
+#panel-v2 .pd-barras { position: relative; display: flex; gap: 5px; height: 230px; margin-top: 16px; border-bottom: 1px solid #94a3b8; }
+#panel-v2 .pd-barras button { flex: 1 1 0; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; display: flex; align-items: flex-end; justify-content: center; }
+#panel-v2 .pd-barras button:disabled { cursor: default; }
+#panel-v2 .pd-barras i { width: 100%; max-width: 64px; border-radius: 6px 6px 0 0; background: #a9c4f0; }
+#panel-v2 .pd-barras button:hover i { background: #7fa6e8; }
+#panel-v2 .pd-barras button[aria-pressed="true"] i { background: #1d4ed8; }
+#panel-v2 .pd-linea { position: absolute; left: 0; right: 0; border-top: 2px dashed #c2410c; pointer-events: none; }
+#panel-v2 .pd-ejes { display: flex; gap: 5px; margin-top: 6px; }
+#panel-v2 .pd-ejes span { flex: 1 1 0; min-width: 0; text-align: center; white-space: nowrap; font-size: 0.8rem; color: #475569; }
+#panel-v2 .pd-ejes span.elegido { color: #1d4ed8; font-weight: 800; }
+#panel-v2 .pd-detalle { background: #eff6ff; border-radius: 14px; padding: 16px; }
+#panel-v2 .pd-detalle h4 { font-size: 0.95rem; color: #1e40af; }
+#panel-v2 .pd-detalle p { font-size: 0.88rem; color: #334155; margin-bottom: 8px; }
+#panel-v2 .pd-fila { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid #bfdbfe; font-size: 0.93rem; }
+
+/* Avisos y plata */
+#panel-v2 .pd-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+#panel-v2 .pd-desparejo { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: stretch; }
+#panel-v2 .pd-aviso { border-top: 1px solid #e2e8f0; }
+#panel-v2 .pd-nota + .pd-aviso { margin-top: 10px; }
+#panel-v2 .pd-aviso-boton { width: 100%; min-height: 54px; padding: 8px 0; border: 0; background: transparent; display: flex; align-items: center; gap: 14px; text-align: left; color: #0f172a; }
+#panel-v2 .pd-aviso-boton b { flex: none; min-width: 38px; height: 38px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: #ffedd5; color: #9a3412; font-weight: 800; }
+#panel-v2 .pd-aviso-boton span { flex: 1; font-size: 0.95rem; font-weight: 700; }
+#panel-v2 .pd-aviso-boton em { font-style: normal; font-size: 0.85rem; font-weight: 700; color: #1d4ed8; }
+#panel-v2 .pd-aviso.listo b { background: #dcfce7; color: #166534; }
+#panel-v2 .pd-aviso.listo span { color: #64748b; text-decoration: line-through; }
+#panel-v2 .pd-aviso-detalle { padding: 0 0 14px 52px; font-size: 0.92rem; line-height: 1.6; color: #334155; }
+#panel-v2 .pd-aviso-detalle ul { padding: 0; list-style: none; }
+#panel-v2 .pd-aviso-detalle > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+#panel-v2 .pd-boton { min-height: 44px; padding: 0 16px; border: 1px solid #1d4ed8; border-radius: 10px; background: #1d4ed8; color: #fff; font-size: 0.9rem; font-weight: 700; }
+#panel-v2 .pd-boton.claro { background: transparent; color: #1d4ed8; }
+#panel-v2 .pd-lugar { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+#panel-v2 .pd-lugar + .pd-lugar { border-top: 1px solid #e2e8f0; }
+#panel-v2 .pd-lugar i { flex: none; width: 12px; height: 12px; border-radius: 3px; }
+#panel-v2 .pd-lugar span { flex: 1; font-size: 0.95rem; font-weight: 600; }
+#panel-v2 .pd-lugar small { display: block; font-size: 0.82rem; font-weight: 400; color: #475569; }
+#panel-v2 .pd-lugar strong { font-size: 1.05rem; }
+
+/* Productos */
+#panel-v2 .pd-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 10px; }
+#panel-v2 .pd-chips button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 10px; background: #e2e8f0; color: #1e293b; font-size: 0.9rem; font-weight: 700; }
+#panel-v2 .pd-chips button[aria-pressed="true"] { background: #1d4ed8; color: #fff; }
+#panel-v2 .pd-tabla { width: 100%; border-collapse: collapse; font-size: 0.95rem; margin-top: 6px; }
+#panel-v2 .pd-tabla th { padding: 8px 0; font-size: 0.82rem; color: #475569; text-align: right; }
+#panel-v2 .pd-tabla td { padding: 10px 0 10px 10px; border-top: 1px solid #e2e8f0; text-align: right; }
+#panel-v2 .pd-tabla th:first-child, #panel-v2 .pd-tabla td:first-child { text-align: left; padding-left: 0; font-weight: 600; }
+#panel-v2 .pd-tabla td:last-child { font-weight: 800; white-space: nowrap; }
+
+/* ¿Y si...? */
+#panel-v2 .pd-sim { background: #dcfce7; }
+#panel-v2 .pd-sim .pd-nota, #panel-v2 .pd-sim .pd-grande, #pd-sim-dif { color: #14532d; }
+#panel-v2 .pd-sim .pd-grande { font-size: 2.4rem; margin-top: 10px; }
+#pd-sim-dif { font-size: 0.95rem; font-weight: 700; margin-bottom: 10px !important; }
+#panel-v2 .pd-sim label { display: block; margin-top: 8px; font-size: 0.95rem; font-weight: 600; }
+#panel-v2 .pd-sim label span { display: flex; justify-content: space-between; }
+#panel-v2 .pd-sim input { width: 100%; height: 36px; margin: 0; padding: 0; background: transparent; accent-color: #15803d; }
+#panel-v2 .pd-sim .pd-boton { margin-top: 8px; border-color: #15803d; color: #14532d; }
+
+/* Final */
+#panel-v2 .pd-final { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 30px; }
+#panel-v2 .pd-final p { font-size: 0.9rem; line-height: 1.45; color: #334155; margin-top: 8px; }
+#panel-v2 .pd-medida { padding: 7px 0; font-size: 0.95rem; }
+#panel-v2 .pd-medida span { display: flex; justify-content: space-between; gap: 10px; }
+#panel-v2 .pd-medida div { height: 8px; margin-top: 5px; border-radius: 4px; background: #e2e8f0; }
+#panel-v2 .pd-medida i { display: block; height: 100%; border-radius: 4px; }
+
+@media (max-width: 1199px) {
+  #panel-v2 .pd-pasos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #panel-v2 .pd-pasos button:first-child { grid-column: 1 / -1; }
+  #panel-v2 .pd-pasos strong { font-size: 1.6rem; }
+}
+@media (max-width: 899px) {
+  #panel-v2 .pd-grafico, #panel-v2 .pd-dos, #panel-v2 .pd-desparejo { grid-template-columns: minmax(0, 1fr); }
+  #panel-v2 .pd-barras { gap: 2px; height: 180px; }
+  #panel-v2 .pd-ejes { gap: 2px; }
+  #panel-v2 .pd-ejes.muchos span:not(:nth-child(5n + 1)):not(.elegido) { visibility: hidden; }
+  #panel-v2 .pd-caja, #panel-v2 .pd-cuenta { padding: 16px; }
+  #panel-v2 .pd-aviso-detalle { padding-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) { #panel-v2 .pd-tramos i { transition: none; } }
+
+/* Modo noche (el mismo de toda la app: automático de 20 a 7 h) */
+.modo-noche #panel-v2 { color: #e2e8f0; }
+.modo-noche #panel-v2 .pd-caja { background: #131c2e; }
+.modo-noche #panel-v2 :is(.pd-nota, .pd-vacio, .pd-fecha, .pd-fecha span, .pd-lugar small, .pd-tabla th, .pd-ejes span, .pd-final p, .pd-aviso-detalle, .pd-detalle p) { color: #b6c2d4; }
+.modo-noche #panel-v2 .pd-fecha button { background: #1e293b; color: #e2e8f0; }
+.modo-noche #panel-v2 .pd-modos { background: #1e293b; }
+.modo-noche #panel-v2 .pd-modos button { color: #cbd5e1; }
+.modo-noche #panel-v2 .pd-modos button[aria-pressed="true"] { background: #e2e8f0; color: #0f172a; }
+.modo-noche #panel-v2 :is(.pd-acciones button, .pd-aviso-boton em, .pd-boton.claro, .pd-detalle h4, .pd-ejes span.elegido) { color: #93c5fd; }
+.modo-noche #panel-v2 .pd-boton.claro { border-color: #60a5fa; }
+.modo-noche #panel-v2 .pd-aviso-boton { color: #e2e8f0; }
+.modo-noche #panel-v2 .pd-aviso-boton b { background: #4a2511; color: #fed7aa; }
+.modo-noche #panel-v2 .pd-aviso.listo b { background: #14532d; color: #bbf7d0; }
+.modo-noche #panel-v2 .pd-aviso.listo span { color: #94a3b8; }
+.modo-noche #panel-v2 :is(.pd-aviso, .pd-lugar + .pd-lugar, .pd-tabla td) { border-color: #26344d; }
+.modo-noche #panel-v2 .pd-detalle { background: #172554; }
+.modo-noche #panel-v2 .pd-fila { border-color: #1e3a8a; }
+.modo-noche #panel-v2 .pd-barras { border-color: #475569; }
+.modo-noche #panel-v2 .pd-barras i { background: #34507f; }
+.modo-noche #panel-v2 .pd-barras button:hover i { background: #4469a6; }
+.modo-noche #panel-v2 .pd-barras button[aria-pressed="true"] i { background: #60a5fa; }
+.modo-noche #panel-v2 .pd-linea { border-color: #fb923c; }
+.modo-noche #panel-v2 .pd-chips button { background: #26344d; color: #e2e8f0; }
+.modo-noche #panel-v2 .pd-chips button[aria-pressed="true"] { background: #2563eb; color: #fff; }
+.modo-noche #panel-v2 .pd-medida div { background: #26344d; }
+.modo-noche #panel-v2 .pd-sim { background: #0f2f20; }
+.modo-noche #panel-v2 .pd-sim :is(.pd-nota, .pd-grande, .pd-boton), .modo-noche #pd-sim-dif { color: #bbf7d0; }
+.modo-noche #panel-v2 .pd-sim .pd-boton { border-color: #4ade80; }
