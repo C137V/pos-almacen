@@ -9,7 +9,7 @@
 const CLAVE_PANEL_ANTERIOR = "pos_panel_anterior";
 const CLAVE_PANEL_LISTOS = "pos_panel_listos";
 const DIA_MS = 86400000;
-const pd = { modo: "mes", ancla: new Date(), paso: "queda", barra: null, abierto: null, lista: "ganan", sim: { ventas: 0, precio: 0, gastos: 0 }, datos: null, pedido: 0 };
+const pd = { modo: "hoy", ancla: new Date(), paso: "queda", barra: null, abierto: null, lista: "ganan", sim: { ventas: 0, precio: 0, gastos: 0 }, datos: null, pedido: 0 };
 const PD_COLORES = { ventas: "#ffffff", costo: "#cbd5e1", tarj: "#c4b5fd", fijo: "#fdba74", queda: "#4ade80" };
 
 // ---------- Cuál de los dos paneles se muestra ----------
@@ -87,11 +87,11 @@ async function cargarPanelDueno() {
     // Últimos 30 días: de ahí sale el gasto promedio por día
     const hace30 = pdDia(new Date(fin.getTime() - 1), -29);
     const conItems = hace30 < r.desde ? hace30 : r.desde;
-    const campos = "fecha,tipo,categoria,medio,monto,descuento,usuario_nombre,anulado";
+    const campos = "fecha,tipo,categoria,medio,monto,descuento,usuario_nombre,anulado,detalle";
     const [recientes, viejos, turnos, det, cierres7, tarjetas] = await Promise.all([
       bajarRango("movimientos", "fecha", conItems, r.hasta, campos + ",items"),
       antDesde < conItems ? bajarRango("movimientos", "fecha", antDesde, conItems, campos) : [],
-      bajarRango("turnos", "cerrado_en", r.desde, r.hasta, "cerrado_en,cerrado_por_nombre,diferencia,estado").catch(() => []),
+      bajarRango("turnos", "cerrado_en", r.desde, r.hasta, "cerrado_en,cerrado_por_nombre,contado,diferencia,estado").catch(() => []),
       traerDetalle(r).catch(() => null),
       bajarRango("turnos", "cerrado_en", pdDia(ahora, -7), pdDia(ahora, 1), "cerrado_en,cerrado_por_nombre,diferencia,estado").catch(() => null),
       pdTarjetasPorCobrar()
@@ -123,20 +123,20 @@ const pdNoResta = (categoria) => /mercader|proveedor/i.test(categoria) ? "Mercad
 
 function pdSalidas(movs, desde, hasta) {
   const gastos = [], aparte = [];
-  const anotar = (lista, nombre, monto, f) => { if (f >= desde && f < hasta) lista.push({ nombre, monto: Number(monto) || 0, f }); };
+  const anotar = (lista, nombre, monto, f, detalle = "", origen = "") => { if (f >= desde && f < hasta) lista.push({ nombre, monto: Number(monto) || 0, f, detalle, origen }); };
   movs.filter((m) => m.tipo === "egreso").forEach((m) => {
     const fuera = pdNoResta(m.categoria || "");
-    anotar(fuera ? aparte : gastos, fuera || m.categoria || "Otro", m.monto, m.f);
+    anotar(fuera ? aparte : gastos, fuera || m.categoria || "Otro", m.monto, m.f, m.detalle, ORIGENES[m.medio] || m.medio);
   });
   // Lo que se pagó con los sobres (UTE, OSE, sueldos...) no pasa por la caja
   (sobresDatos.movs || []).filter((m) => m.tipo === "sale").forEach((m) => {
     const s = sobresDatos.sobres.find((x) => x.id === m.sobre_id);
     const f = new Date(m.fecha);
-    if (s && esPrestamo(s)) anotar(aparte, "Cuotas de préstamo", m.monto, f);
-    else anotar(gastos, /^sueldo/i.test(m.detalle || "") ? "Sueldos" : `Sobre ${s?.nombre || ""}`.trim(), m.monto, f);
+    if (s && esPrestamo(s)) anotar(aparte, "Cuotas de préstamo", m.monto, f, m.detalle, `Sobre ${s.nombre}`);
+    else anotar(gastos, /^sueldo/i.test(m.detalle || "") ? "Sueldos" : `Sobre ${s?.nombre || ""}`.trim(), m.monto, f, m.detalle, `Sobre ${s?.nombre || ""}`.trim());
   });
   // Días trabajados que todavía no se pagaron
-  (personal.jornadas || []).filter((j) => !j.pagado).forEach((j) => anotar(gastos, "Sueldos sin pagar", j.monto, new Date(j.fecha + "T12:00:00")));
+  (personal.jornadas || []).filter((j) => !j.pagado).forEach((j) => anotar(gastos, "Sueldos sin pagar", j.monto, new Date(j.fecha + "T12:00:00"), "", "sin pagar"));
   return { gastos, aparte };
 }
 
@@ -186,13 +186,14 @@ function pdCalcular(x) {
   else if (prod30.importe > 0) { parteCosto = prod30.costo / prod30.importe; estimado30 = true; }
   else if (prod.importe > 0) parteCosto = prod.costo / prod.importe;
 
-  // Gastos: en el mes, los reales. En un día o 7 días, el promedio diario de los últimos 30.
+  // Gastos: siempre los reales del período. El promedio de 30 días solo se usa
+  // para la línea de "cuánto hay que vender" y para el "¿Y si...?".
   const primera = todas.length ? Math.min(...todas.map((v) => v.f.getTime())) : fin.getTime();
   const dias30 = Math.max(1, Math.min(30, Math.ceil((fin - pdDia(new Date(Math.max(primera, x.hace30.getTime())))) / DIA_MS)));
   const salidas30 = pdSalidas(movs, x.hace30, fin);
   const gastoDia = pdSuma(salidas30.gastos) / dias30;
   const salidas = pdSalidas(movs, r.desde, r.hasta);
-  const fijo = pd.modo === "mes" ? pdSuma(salidas.gastos) : total > 0 || r.hasta <= fin ? gastoDia * (pd.modo === "hoy" ? 1 : 7) : 0;
+  const fijo = pdSuma(salidas.gastos);
 
   const tarj = pdSuma(ventas, "descuento");
   const costo = parteCosto === null ? null : total * parteCosto;
@@ -230,13 +231,14 @@ const pdCabecera = () => `<header id="pd-cabecera" class="pd-cabecera">${pdCabec
 
 function pdDibujar() {
   document.getElementById("panel-v2").innerHTML = pdCabecera() + `<div id="pd-cuerpo">
+    <section id="pd-flujo" class="pd-caja pd-flujo" aria-label="Lo que entró y lo que salió"></section>
     <section id="pd-cuenta" class="pd-cuenta" aria-label="La cuenta de tu ganancia"></section>
     <section id="pd-grafico" class="pd-caja pd-grafico"></section>
     <div class="pd-dos"><section id="pd-avisos" class="pd-caja"></section><section id="pd-plata" class="pd-caja"></section></div>
     <div class="pd-dos pd-desparejo"><section id="pd-productos" class="pd-caja"></section><section id="pd-sim" class="pd-caja pd-sim"></section></div>
     <section id="pd-final" class="pd-caja pd-final"></section>
   </div>`;
-  pdCuenta(); pdGrafico(); pdAvisos(); pdDondeEsta(); pdListas(); pdSimulador(); pdFinal();
+  pdCuenta(); pdFlujo(); pdGrafico(); pdAvisos(); pdDondeEsta(); pdListas(); pdSimulador(); pdFinal();
 }
 
 function pdCuenta() {
@@ -249,7 +251,7 @@ function pdCuenta() {
     ["ventas", "Vendiste", pdPlata(d.total), comp],
     ["costo", "− Mercadería", pdPlata(d.costo), parte(d.costo)],
     ["tarj", "− Tarjetas", pdPlata(d.tarj), parte(d.tarj)],
-    ["fijo", "− Gastos", pdPlata(d.fijo), parte(d.fijo)],
+    ["fijo", "− Gastos", pdPlata(d.fijo), pdSuma(d.salidas.aparte) > 0 ? `y ${fmt(Math.round(pdSuma(d.salidas.aparte)))} en compras y retiros` : parte(d.fijo)],
     ["queda", d.queda !== null && d.queda < 0 ? "= Perdés" : "= Te queda", pdPlata(d.queda), parte(d.queda)]
   ];
   const lista = (l) => l.map(([n, v]) => `${esc(n)} <strong>${fmt(Math.round(v))}</strong>`).join(" · ");
@@ -261,10 +263,8 @@ function pdCuenta() {
       ? "Todavía no se puede calcular: hacen falta ventas cobradas con el ticket y productos con el costo cargado."
       : `Lo que te costó lo que vendiste, no lo que les pagaste a los proveedores. ${d.estimado30 ? `En este período solo el ${cob}% de las ventas tiene productos con costo, así que se usó el margen de los últimos 30 días.` : `Se calculó con el <strong>${cob}%</strong> de las ventas, las que tienen producto y costo. El resto se estima con el mismo margen.`}`,
     tarj: "Lo que se quedan el débito, el crédito y MIDES, según los porcentajes que cargaste en la configuración de la Caja.",
-    fijo: (pd.modo === "mes"
-      ? (gastos.length ? `Lo que gastaste este mes: ${lista(gastos)}.` : "No hay gastos anotados este mes.")
-      : `Tu gasto promedio de los últimos 30 días (${fmt(Math.round(d.gastoDia))} por día), para que el día que pagás la luz no parezca un desastre.`) +
-      (aparte.length ? `<br>Salió plata que no se resta acá: ${lista(aparte)}.` : ""),
+    fijo: (gastos.length ? `Lo que se gastó ${pd.modo === "hoy" ? "este día" : "en este período"}: ${lista(gastos)}.` : `No hay gastos anotados ${pd.modo === "hoy" ? "este día" : "en este período"}.`) +
+      (aparte.length ? ` Además salió plata que no se cuenta como gasto: ${lista(aparte)}. La mercadería ya se resta en su propio número, a medida que se vende.` : ""),
     queda: d.queda === null
       ? "Para saber tu ganancia hacen falta productos con el costo cargado y ventas cobradas con el ticket."
       : `${pdPlata(d.total)} de ventas, menos la mercadería, las tarjetas y los gastos.${d.queda >= 0 ? " De acá salen tus retiros, las cuotas de préstamos y lo que reinvertís." : " En este período los gastos fueron más que lo que dejaron las ventas."}${cob < 50 ? " Es aproximada: mejora cuanto más se cobra con el ticket." : ""}`
@@ -272,10 +272,48 @@ function pdCuenta() {
   const total = Math.max(d.total, (d.costo || 0) + d.tarj + d.fijo, 1);
   const tramos = d.costo === null || !d.total ? "" : `<div class="pd-tramos" aria-hidden="true">${[["costo", d.costo], ["tarj", d.tarj], ["fijo", d.fijo], ["queda", Math.max(0, d.queda)]].filter((t) => t[1] > 0)
     .map(([k, v]) => `<i style="width:${(v / total) * 100}%;background:${PD_COLORES[k]}" class="${pd.paso === k || pd.paso === "ventas" ? "" : "tenue"}"></i>`).join("")}</div>`;
-  document.getElementById("pd-cuenta").innerHTML = `<div class="pd-pasos">${pasos.map(([k, n, m, p]) => {
+  document.getElementById("pd-cuenta").innerHTML = `<h3>¿Cuánto ganaste?</h3><div class="pd-pasos">${pasos.map(([k, n, m, p]) => {
     const color = k === "queda" && d.queda < 0 ? "#fda4af" : PD_COLORES[k];
     return `<button type="button" data-pd="paso" data-v="${k}" aria-pressed="${pd.paso === k}" style="--c:${color}"><span>${n}</span><strong>${m}</strong><small>${esc(p)}</small></button>`;
   }).join("")}</div>${tramos}<p aria-live="polite">${texto}</p>`;
+}
+
+// ---------- El resumen: cuánto entró por cada medio, egresos de Caja y MISE, y cuánto hay ----------
+const PD_MEDIOS = ["efectivo", "debito", "credito", "mides", "transferencia"]; // siempre se muestran, aunque estén en $0
+
+// Efectivo en la caja: hoy, lo del turno abierto. Otro día (o sin turno), lo contado en el último cierre.
+function pdEnCaja() {
+  const d = pd.datos;
+  if (d.r.hasta > new Date() && caja.turno) return { monto: resumenTurno(caja.turno).esperado, nota: "Efectivo del turno abierto, con el fondo incluido" };
+  const ultimo = [...d.turnos].sort((a, b) => String(b.cerrado_en).localeCompare(String(a.cerrado_en)))[0];
+  if (ultimo && ultimo.contado != null) return { monto: Number(ultimo.contado) || 0, nota: `Contado en el cierre de las ${horaCorta(ultimo.cerrado_en)}` };
+  return { monto: null, nota: "No hay turno abierto ni cierres este día" };
+}
+
+function pdFlujo() {
+  const d = pd.datos, dia = pd.modo === "hoy", pesos = (n) => fmt(Math.round(n));
+  const ingresos = d.movs.filter((m) => m.tipo === "ingreso" && m.f >= d.r.desde && m.f < d.r.hasta);
+  const medios = {};
+  PD_MEDIOS.forEach((k) => (medios[k] = { n: 0, monto: 0, desc: 0 }));
+  ingresos.forEach((m) => { const g = (medios[m.medio] = medios[m.medio] || { n: 0, monto: 0, desc: 0 }); g.n++; g.monto += m.monto; g.desc += m.descuento; });
+  const cobros = pdSuma(ingresos.filter(esCobroFiado));
+  const pagos = [...d.salidas.gastos.filter((g) => g.origen !== "sin pagar"), ...d.salidas.aparte].sort((a, b) => a.f - b.f);
+  const grupo = (titulo, lista) => `<div class="pd-egresos"><h4>${titulo}</h4><strong class="pd-grande pd-salio">${pesos(pdSuma(lista))}</strong><div class="pd-lista-pagos">${
+    (dia ? lista.map((p) => [p.nombre, [horaCorta(p.f), p.detalle].filter(Boolean).join(" · "), p.monto])
+      : pdAgrupar(lista).map(([n, v]) => { const c = lista.filter((p) => p.nombre === n).length; return [n, `${c} pago${c === 1 ? "" : "s"}`, v]; }))
+      .map(([n, nota, v]) => `<div class="pd-lugar"><span>${esc(n)}<small>${esc(nota)}</small></span><strong>${pesos(v)}</strong></div>`).join("") || `<p class="pd-nota">Sin egresos.</p>`}</div></div>`;
+  const deSobres = pagos.filter((p) => p.origen.startsWith("Sobre"));
+  const deMise = pagos.filter((p) => p.origen === ORIGENES.mise);
+  const deCaja = pagos.filter((p) => !deSobres.includes(p) && !deMise.includes(p));
+  const enCaja = dia ? pdEnCaja() : null, debito = medios.debito.monto;
+  const notas = [cobros > 0 ? `Incluye ${pesos(cobros)} de cobros de fiado.` : "", d.fiado > 0 ? `Aparte se llevaron ${pesos(d.fiado)} fiado, que todavía no entró.` : ""].filter(Boolean).join(" ");
+  document.getElementById("pd-flujo").innerHTML = `
+    <div class="pd-entradas"><div class="pd-total"><h3>${dia ? "Entró en el día" : "Entró en el período"}</h3><strong class="pd-grande pd-entro">${pesos(pdSuma(ingresos))}</strong></div>
+      <div class="pd-medios">${Object.entries(medios).map(([k, v]) => `<div style="--c:${colorMedio(k)}"><span>${esc(nombreMedio(k))}</span><strong>${pesos(v.monto)}</strong><small>${v.n} cobro${v.n === 1 ? "" : "s"}${v.desc > 0 ? `<br>te quedan ${pesos(v.monto - v.desc)}` : ""}</small></div>`).join("")}</div>
+      ${notas ? `<p class="pd-nota">${notas}</p>` : ""}</div>
+    ${dia ? `<div class="pd-hay"><div><span>Hay en caja</span><strong>${pdPlata(enCaja.monto)}</strong><small>${esc(enCaja.nota)}</small></div>
+      <div><span>Caja + débito</span><strong>${enCaja.monto === null ? "—" : pesos(enCaja.monto + debito)}</strong><small>${enCaja.monto === null ? "Falta saber cuánto hay en caja" : `${pesos(enCaja.monto)} en caja + ${pesos(debito)} de débito del día`}</small></div></div>` : ""}
+    <div class="pd-salidas">${grupo("Egresos de la Caja", deCaja)}${grupo("Egresos del MISE", deMise)}${deSobres.length ? grupo("Pagado con los sobres", deSobres) : ""}</div>`;
 }
 
 function pdColumnas() {
@@ -304,25 +342,26 @@ function pdGrafico() {
   const max = Math.max(...cols.map((c) => c.total), dia ? 0 : d.cubre || 0) * 1.04;
   const mejor = cols.reduce((m, c, i) => (c.total > cols[m].total ? i : m), 0);
   const ultimo = cols.reduce((m, c, i) => (c.total > 0 ? i : m), 0);
-  const i = pd.barra !== null && cols[pd.barra] ? pd.barra : dia ? mejor : ultimo;
-  const c = cols[i];
+  const elegida = pd.barra !== null && cols[pd.barra];
+  const i = elegida ? pd.barra : dia ? -1 : ultimo; // en Día, sin elegir hora se ve el día entero
+  const c = i < 0 ? { largo: "Todo el día", ventas: d.ventas, total: d.total } : cols[i];
   let acum = 0, horaCubre = null;
   if (dia && d.cubre) for (const x of cols) { acum += x.total; if (acum >= d.cubre) { horaCubre = x; break; } }
-  const cubierto = horaCubre ? ` Entre las ${horaCubre.corto.replace(" h", "")} y la hora siguiente cubriste los gastos del día.` : d.cubre && dia ? ` Con ${fmt(Math.round(d.cubre))} se cubren los gastos del día.` : "";
-  const nota = dia ? `Tocá una hora para ver el detalle.${cubierto}` : `Tocá un día para ver el detalle.${d.cubre ? ` La línea marca los <strong>${fmt(Math.round(d.cubre))}</strong> que necesitás vender por día para no perder.` : ""}`;
+  const cubierto = horaCubre ? ` Entre las ${horaCubre.corto.replace(" h", "")} y la hora siguiente ya habías vendido lo necesario para un día promedio (${fmt(Math.round(d.cubre))}).` : d.cubre && dia ? ` En un día promedio necesitás vender ${fmt(Math.round(d.cubre))} para no perder.` : "";
+  const nota = dia ? `Tocá una hora para ver solo esa hora; tocala de nuevo para volver al día entero.${cubierto}` : `Tocá un día para ver el detalle.${d.cubre ? ` La línea marca los <strong>${fmt(Math.round(d.cubre))}</strong> que necesitás vender por día para no perder.` : ""}`;
 
   const filas = [["Ventas hechas", String(c.ventas.length)], ["Cada venta, en promedio", c.ventas.length ? fmt(Math.round(c.total / c.ventas.length)) : "—"]];
-  if (dia) filas.push(["Llevabas vendido", fmt(Math.round(pdSuma(cols.slice(0, i + 1), "total")))]);
-  else {
-    if (d.parteCosto !== null && c.total > 0) filas.unshift(["Te quedó (aprox.)", pdPlata(c.total * (1 - d.parteCosto) - pdSuma(c.ventas, "descuento") - d.gastoDia)]);
+  if (dia && i >= 0) filas.push(["Llevabas vendido", fmt(Math.round(pdSuma(cols.slice(0, i + 1), "total")))]);
+  else if (!dia) {
     const pagos = pdSalidas(d.movs, c.desde, c.hasta);
+    if (d.parteCosto !== null && c.total > 0) filas.unshift(["Te quedó (aprox.)", pdPlata(c.total * (1 - d.parteCosto) - pdSuma(c.ventas, "descuento") - pdSuma(pagos.gastos))]);
     const salio = pdSuma(pagos.gastos) + pdSuma(pagos.aparte);
     if (salio > 0) filas.push(["Pagos de ese día", fmt(Math.round(salio))]);
   }
   const medios = {};
   c.ventas.forEach((v) => (medios[v.medio] = (medios[v.medio] || 0) + v.monto));
   Object.entries(medios).sort((a, b) => b[1] - a[1]).forEach(([k, v]) => filas.push([k === "fiado" ? "Fiado" : nombreMedio(k), fmt(Math.round(v))]));
-  const frase = i === mejor ? (dia ? "Fue la hora más fuerte" : "El mejor día de este período") : dia ? `${Math.round((c.total / d.total) * 100)}% de lo vendido en el día`
+  const frase = i < 0 ? `La hora más fuerte fue de ${cols[mejor].corto.replace(" h", "")} a ${parseInt(cols[mejor].corto, 10) + 1} h` : i === mejor ? (dia ? "Fue la hora más fuerte" : "El mejor día de este período") : dia ? `${Math.round((c.total / d.total) * 100)}% de lo vendido en el día`
     : d.cubre && c.total ? (c.total >= d.cubre ? `${fmt(Math.round(c.total - d.cubre))} más de lo necesario` : `Faltaron ${fmt(Math.round(d.cubre - c.total))} para cubrir los gastos`) : "";
 
   cont.innerHTML = `<div class="pd-izq"><h3>${titulo}</h3><p class="pd-nota">${nota}</p>
@@ -467,7 +506,7 @@ document.getElementById("panel-v2").addEventListener("click", (e) => {
     actualizar: () => cargarPanelDueno(),
     anterior: () => elegirPanel(true),
     paso: () => { pd.paso = v; pdCuenta(); },
-    barra: () => { pd.barra = Number(v); pdGrafico(); },
+    barra: () => { pd.barra = pd.modo === "hoy" && pd.barra === Number(v) ? null : Number(v); pdGrafico(); },
     aviso: () => { pd.abierto = pd.abierto === v ? null : v; pdAvisos(); },
     listo: () => {
       const l = pdListosHoy();

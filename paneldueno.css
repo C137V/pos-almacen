@@ -28,7 +28,7 @@
 /* La cuenta */
 #panel-v2 .pd-cuenta { background: #1e293b; color: #fff; border-radius: 20px; padding: 20px; }
 #panel-v2 .pd-pasos { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-#panel-v2 .pd-pasos button { display: block; text-align: left; padding: 13px; border-radius: 14px; border: 2px solid transparent; background: transparent; color: #fff; min-width: 0; }
+#panel-v2 .pd-pasos button { display: flex; flex-direction: column; justify-content: flex-start; text-align: left; padding: 13px; border-radius: 14px; border: 2px solid transparent; background: transparent; color: #fff; min-width: 0; }
 #panel-v2 .pd-pasos button:hover { background: #283548; }
 #panel-v2 .pd-pasos button[aria-pressed="true"] { background: #334155; border-color: var(--c); }
 #panel-v2 .pd-pasos span { display: block; font-size: 0.9rem; font-weight: 600; color: #e2e8f0; }
@@ -39,6 +39,27 @@
 #panel-v2 .pd-tramos i.tenue { opacity: 0.45; }
 #panel-v2 .pd-tramos.chico { height: 16px; margin: 14px 0 6px; }
 #panel-v2 .pd-cuenta p { margin-top: 14px; font-size: 1rem; line-height: 1.5; color: #f1f5f9; min-height: 3em; max-width: 95ch; }
+
+/* Lo que entró, lo que hay y lo que salió */
+#panel-v2 .pd-flujo { display: grid; gap: 22px; }
+#panel-v2 .pd-entro { color: #15803d; }
+#panel-v2 .pd-salio { color: #be123c; }
+#panel-v2 .pd-total .pd-grande { font-size: 2.6rem; }
+#panel-v2 .pd-medios { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0 8px; }
+#panel-v2 .pd-medios > div { padding: 14px; border-radius: 14px; background: #f1f5f9; }
+#panel-v2 .pd-medios span { display: flex; align-items: center; gap: 8px; font-size: 0.95rem; font-weight: 700; }
+#panel-v2 .pd-medios span::before { content: ""; width: 12px; height: 12px; border-radius: 3px; background: var(--c); }
+#panel-v2 .pd-medios strong { display: block; font-size: 1.6rem; line-height: 1.35; font-weight: 800; letter-spacing: -0.02em; }
+#panel-v2 .pd-medios small { display: block; font-size: 0.84rem; line-height: 1.4; color: #475569; }
+#panel-v2 .pd-hay { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+#panel-v2 .pd-hay > div { padding: 16px; border-radius: 14px; background: #dcfce7; color: #14532d; }
+#panel-v2 .pd-hay span { font-size: 0.95rem; font-weight: 700; }
+#panel-v2 .pd-hay strong { display: block; font-size: 2rem; line-height: 1.3; font-weight: 800; letter-spacing: -0.02em; }
+#panel-v2 .pd-hay small { font-size: 0.86rem; color: #14532d; }
+#panel-v2 .pd-salidas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 18px 32px; }
+#panel-v2 .pd-egresos h4 { font-size: 1.05rem; font-weight: 800; }
+#panel-v2 .pd-lista-pagos { margin-top: 6px; max-height: 300px; overflow-y: auto; }
+#panel-v2 .pd-cuenta h3 { margin: 0 0 10px 4px; }
 
 /* Gráfico */
 #panel-v2 .pd-grafico { display: grid; grid-template-columns: minmax(0, 3fr) minmax(240px, 1fr); gap: 20px; }
@@ -115,6 +136,9 @@
   #panel-v2 .pd-pasos strong { font-size: 1.6rem; }
 }
 @media (max-width: 899px) {
+  #panel-v2 .pd-medios { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #panel-v2 .pd-medios strong { font-size: 1.35rem; }
+  #panel-v2 .pd-hay strong { font-size: 1.5rem; }
   #panel-v2 .pd-grafico, #panel-v2 .pd-dos, #panel-v2 .pd-desparejo { grid-template-columns: minmax(0, 1fr); }
   #panel-v2 .pd-barras { gap: 2px; height: 180px; }
   #panel-v2 .pd-ejes { gap: 2px; }
@@ -152,3 +176,9 @@
 .modo-noche #panel-v2 .pd-sim { background: #0f2f20; }
 .modo-noche #panel-v2 .pd-sim :is(.pd-nota, .pd-grande, .pd-boton), .modo-noche #pd-sim-dif { color: #bbf7d0; }
 .modo-noche #panel-v2 .pd-sim .pd-boton { border-color: #4ade80; }
+.modo-noche #panel-v2 .pd-entro { color: #4ade80; }
+.modo-noche #panel-v2 .pd-salio { color: #fda4af; }
+.modo-noche #panel-v2 .pd-medios > div { background: #1e293b; }
+.modo-noche #panel-v2 .pd-medios small { color: #b6c2d4; }
+.modo-noche #panel-v2 .pd-hay > div { background: #0f2f20; }
+.modo-noche #panel-v2 .pd-hay :is(span, strong, small) { color: #bbf7d0; }
