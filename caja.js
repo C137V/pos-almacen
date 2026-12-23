@@ -256,7 +256,7 @@ function abrirTurno(efectivoInicial) {
 // VENTA
 // ==========================================
 const modalVenta = document.getElementById("modal-venta");
-let ventaMedio = "efectivo";
+let ventaMedio = null; // nadie elige por la vendedora: hay que tocar el medio de pago cada vez
 let ventaFiado = null; // { cliente, saldo } cuando se cobra un fiado junto con la venta
 let pasoVenta = 1;
 
@@ -276,7 +276,7 @@ function abrirVenta() {
   document.getElementById("venta-cliente").value = "";
   document.getElementById("venta-categoria").value = "Venta Mostrador";
   quitarFiadoDeVenta();
-  seleccionarMedioVenta("efectivo");
+  seleccionarMedioVenta(null);
   modalVenta.classList.remove("oculto");
   irPasoVenta(conTicket ? 2 : 1);
 }
@@ -302,10 +302,10 @@ function mediosDeVenta() {
 function dibujarMediosVenta() {
   const cont = document.getElementById("venta-medios");
   cont.innerHTML = "";
-  mediosDeVenta().forEach((m) => {
+  mediosDeVenta().forEach((m, i) => {
     const b = document.createElement("button");
     b.type = "button";
-    b.textContent = m.nombre.replace("Tarjeta ", "");
+    b.innerHTML = `<span class="tecla-medio">${i + 1}</span> ${esc(m.nombre.replace("Tarjeta ", ""))}`;
     b.classList.toggle("activo", m.id === ventaMedio);
     b.addEventListener("click", () => {
       seleccionarMedioVenta(m.id);
@@ -317,6 +317,7 @@ function dibujarMediosVenta() {
 
 function seleccionarMedioVenta(id) {
   ventaMedio = id;
+  if (id) document.getElementById("venta-medios").classList.remove("pidiendo");
   dibujarMediosVenta();
   const efectivo = id === "efectivo";
   document.getElementById("paso-efectivo").classList.toggle("oculto", !efectivo);
@@ -428,7 +429,17 @@ document.querySelectorAll("#paso-efectivo [data-billete]").forEach((b) =>
   })
 );
 
+function pedirMedio() {
+  irPasoVenta(2);
+  const cont = document.getElementById("venta-medios");
+  cont.classList.remove("pidiendo"); void cont.offsetWidth; cont.classList.add("pidiendo");
+  sacudir("venta-medios");
+  if (typeof bip === "function") bip("aviso");
+  avisar("¿Cómo paga? Tocá el medio de pago o apretá su número (1, 2, 3…).");
+}
+
 function guardarVenta() {
+  if (!ventaMedio) { pedirMedio(); return; }
   const monto = montoVenta();
   if (!(monto > 0) && !ventaFiado) {
     avisar("Poné el monto de la venta.");
@@ -1092,10 +1103,21 @@ document.addEventListener("keydown", (e) => {
     if (pasoVenta === 2 && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
       e.preventDefault();
       const ids = mediosDeVenta().map((m) => m.id);
-      const i = ids.indexOf(ventaMedio);
+      const i = ventaMedio ? ids.indexOf(ventaMedio) : (e.key === "ArrowRight" || e.key === "ArrowDown" ? -1 : 0);
       const sig = e.key === "ArrowRight" || e.key === "ArrowDown" ? (i + 1) % ids.length : (i - 1 + ids.length) % ids.length;
       seleccionarMedioVenta(ids[sig]);
       return;
+    }
+    // Número = elegir ese medio de pago y seguir (1 Efectivo, 2 Débito…)
+    if (pasoVenta === 2 && /^[1-9]$/.test(e.key) && !e.ctrlKey && !e.altKey) {
+      const m = mediosDeVenta()[Number(e.key) - 1];
+      if (m) {
+        e.preventDefault();
+        seleccionarMedioVenta(m.id);
+        if (m.id === "efectivo") irPasoVenta(3);
+        else if (m.id === "fiado") irPasoVenta(4);
+        return;
+      }
     }
     if (e.key === "Enter") {
       const en = document.activeElement?.id;
@@ -1106,7 +1128,8 @@ document.addEventListener("keydown", (e) => {
         if (!(montoVenta() > 0) && !ventaFiado) { avisar("Poné el monto primero."); sacudir("venta-monto"); return; }
         irPasoVenta(2);
       } else if (pasoVenta === 2) {
-        if (ventaMedio === "efectivo") irPasoVenta(3);
+        if (!ventaMedio) pedirMedio();   // Enter solo no elige: hay que decir cómo paga
+        else if (ventaMedio === "efectivo") irPasoVenta(3);
         else if (ventaMedio === "fiado") irPasoVenta(4);
         else guardarVenta();
       }

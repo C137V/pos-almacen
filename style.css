@@ -1459,3 +1459,10 @@ body.modo-noche .esp-boleta { background: #78350f; color: #fef3c7; }
 .filtro-btn.sin-costo { border-color: #fcd34d; color: #92400e; }
 .filtro-btn.sin-costo.activo { background: #f59e0b; border-color: #f59e0b; color: #fff; }
 body.modo-noche .filtro-btn.sin-costo { color: #fbbf24; border-color: #92400e; }
+
+/* Medio de pago: sin uno elegido por defecto; número de atajo en cada botón */
+.medios button { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.tecla-medio { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 6px; background: #e2e8f0; color: #1e293b; font-size: 0.75rem; font-weight: 800; flex: none; }
+.medios button.activo .tecla-medio { background: rgba(255,255,255,.25); color: #fff; }
+.medios.pidiendo button { border-color: #f59e0b; box-shadow: 0 0 0 2px #fde68a; }
+body.modo-noche .tecla-medio { background: #334155; color: #e2e8f0; }
