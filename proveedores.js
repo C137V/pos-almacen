@@ -240,6 +240,7 @@ function abrirDetalleProveedor(id) {
     });
   }
 
+  if (typeof dibujarPreciosEnProveedor === "function") dibujarPreciosEnProveedor(id);
   document.getElementById("modal-proveedor-detalle").classList.remove("oculto");
 }
 
