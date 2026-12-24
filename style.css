@@ -1466,3 +1466,69 @@ body.modo-noche .filtro-btn.sin-costo { color: #fbbf24; border-color: #92400e; }
 .medios button.activo .tecla-medio { background: rgba(255,255,255,.25); color: #fff; }
 .medios.pidiendo button { border-color: #f59e0b; box-shadow: 0 0 0 2px #fde68a; }
 body.modo-noche .tecla-medio { background: #334155; color: #e2e8f0; }
+
+/* ---------- COMPARADOR DE PRECIOS DE PROVEEDORES ---------- */
+.modal-encima { z-index: 55; }
+.btn-mas-barato.hay { border-color: #86efac; color: #166534; font-weight: 600; }
+.cmp-elegido { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 10px; background: #f8fafc; }
+.cmp-elegido strong { font-size: 1rem; }
+.cmp-elegido button { padding: 6px 12px; font-size: 0.85rem; flex: none; }
+.cmp-sugerencias { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.cmp-sugerencias button { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; padding: 9px 12px; border: 1px solid var(--borde); border-radius: 10px; background: var(--tarjeta); color: inherit; font-size: 0.95rem; cursor: pointer; }
+.cmp-sugerencias button:hover, .cmp-sugerencias button:focus-visible { border-color: var(--primario); }
+.cmp-sugerencias .item-sub { flex: none; }
+.cmp-nueva-consulta { border-style: dashed !important; color: var(--gris) !important; }
+.cmp-actual { font-size: 0.9rem; color: var(--gris); margin: -4px 0 10px; }
+.cmp-actual:empty { display: none; }
+.cmp-resultado { border-radius: 12px; padding: 12px 14px; margin: 4px 0 12px; font-size: 0.9rem; line-height: 1.4; }
+.cmp-resultado .cmp-titulo { font-size: 1.05rem; font-weight: 700; margin-bottom: 4px; }
+.cmp-resultado.barato { background: #dcfce7; color: #14532d; }
+.cmp-resultado.caro { background: #fee2e2; color: #7f1d1d; }
+.cmp-resultado.neutro { background: #f1f5f9; color: #0f172a; }
+.cmp-ojo { margin-top: 6px; font-weight: 600; }
+.cmp-ayuda { margin: 6px 0 4px; text-align: center; }
+#cmp-guardar:disabled { opacity: 0.5; cursor: not-allowed; }
+#cmp-lista h4, .ficha-precios-prov h4 { margin: 14px 0 6px; font-size: 0.95rem; }
+.cmp-tabla { display: flex; flex-direction: column; }
+.cmp-fila { display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--borde); }
+.cmp-fila:last-child { border-bottom: none; }
+.cmp-tocable { cursor: pointer; }
+.cmp-tocable:hover { background: rgba(37, 99, 235, 0.05); }
+.cmp-fila-nombre { min-width: 0; font-size: 0.92rem; }
+.cmp-fila-precio { text-align: right; white-space: nowrap; }
+.cmp-fila-cuando { font-size: 0.78rem; color: var(--gris); white-space: nowrap; min-width: 70px; text-align: right; }
+.cmp-fila-cuando.viejo, .cmp-viejo { color: #b45309; font-weight: 600; }
+.cmp-borrar { border: none; background: none; color: var(--gris); font-size: 0.9rem; width: 30px; height: 30px; border-radius: 8px; cursor: pointer; }
+.cmp-borrar:hover { background: #fee2e2; color: var(--peligro); }
+.cmp-tag { display: inline-block; font-size: 0.72rem; font-weight: 600; border-radius: 6px; padding: 1px 6px; vertical-align: 1px; }
+.cmp-tag.barato { background: #dcfce7; color: #166534; }
+.cmp-tag.actual { background: #dbeafe; color: #1e40af; }
+.cmp-tag.consulta { background: #fef3c7; color: #92400e; }
+.cmp-verde { color: #15803d; font-weight: 600; }
+.cmp-cargar { margin-top: 6px; padding: 5px 10px; font-size: 0.8rem; }
+.cmp-ahorro { text-align: right; font-weight: 700; color: #15803d; font-size: 1.05rem; white-space: nowrap; }
+.cmp-ahorro span { display: block; font-size: 0.75rem; font-weight: 600; }
+.cmp-vacio { padding: 18px; text-align: center; color: var(--gris); border: 1px dashed var(--borde); border-radius: 12px; margin-bottom: 8px; }
+#modal-mas-barato .cmp-fila { grid-template-columns: 1fr auto; }
+.ficha-precios-prov { margin-top: 10px; border-top: 1px solid var(--borde); padding-top: 4px; }
+.ficha-precios-prov .cmp-btn-ficha, .cmp-btn-prov { width: 100%; margin-top: 10px; }
+.aviso-proveedor { background: #fef9c3; color: #713f12; border-radius: 10px; padding: 9px 12px; font-size: 0.88rem; margin-top: 8px; line-height: 1.4; }
+body.modo-noche .cmp-elegido { background: #0f1729; }
+body.modo-noche .cmp-resultado.barato { background: #052e16; color: #bbf7d0; }
+body.modo-noche .cmp-resultado.caro { background: #450a0a; color: #fecaca; }
+body.modo-noche .cmp-resultado.neutro { background: #0f1729; color: #e2e8f0; }
+body.modo-noche .cmp-tag.barato { background: #14532d; color: #bbf7d0; }
+body.modo-noche .cmp-tag.actual { background: #1e3a8a; color: #bfdbfe; }
+body.modo-noche .cmp-tag.consulta { background: #451a03; color: #fde68a; }
+body.modo-noche .cmp-verde, body.modo-noche .cmp-ahorro { color: #4ade80; }
+body.modo-noche .cmp-fila-cuando.viejo, body.modo-noche .cmp-viejo { color: #fbbf24; }
+body.modo-noche .aviso-proveedor { background: #422006; color: #fde68a; }
+body.modo-noche .btn-mas-barato.hay { border-color: #166534; color: #4ade80; }
+#cmp-guardar { width: 100%; }
+@media (max-width: 560px) {
+  .cmp-fila { grid-template-columns: 1fr auto auto; row-gap: 2px; }
+  .cmp-fila-nombre { grid-column: 1 / -1; }
+  .cmp-fila-precio { text-align: left; }
+  #modal-mas-barato .cmp-fila { grid-template-columns: 1fr auto; }
+  #modal-mas-barato .cmp-fila-nombre { grid-column: auto; }
+}

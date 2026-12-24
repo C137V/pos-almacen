@@ -790,6 +790,7 @@ async function sincronizarTodo() {
     try {
       await bajarCategorias().catch(() => {});
       await descargarProveedores();
+      if (permisos.costos && typeof sincronizarPreciosProv === "function") await sincronizarPreciosProv().catch(() => {});
       if (permisos.pedidos) await sincronizarPedidos();
       if (permisos.caja) {
         await sincronizarCaja();
@@ -1130,6 +1131,7 @@ function abrirFormularioNuevo(codigoInicial = "") {
   actualizarTextoGanancia();
   actualizarTextoPaquete();
   modalProducto.classList.remove("oculto");
+  if (typeof alAbrirFormularioProducto === "function") alAbrirFormularioProducto();
 }
 
 function abrirFormularioEditar(prod) {
@@ -1162,6 +1164,7 @@ function abrirFormularioEditar(prod) {
   actualizarTextoGanancia();
   actualizarTextoPaquete();
   modalProducto.classList.remove("oculto");
+  if (typeof alAbrirFormularioProducto === "function") alAbrirFormularioProducto();
 }
 
 document.getElementById("btn-nuevo-producto").addEventListener("click", () => abrirFormularioNuevo());
@@ -1222,6 +1225,8 @@ formProducto.addEventListener("submit", async (e) => {
   }
 
   await guardarProductoDB(producto, "UPSERT");
+  // Comparador: anota el costo de la boleta para ese proveedor (script 31)
+  if (typeof anotarPrecioDeBoleta === "function") anotarPrecioDeBoleta(producto, anterior);
   modalProducto.classList.add("oculto");
   await recargarDatos();
   sincronizarTodo();
@@ -1334,6 +1339,7 @@ function actualizarFiltrosProductos() {
   const btnCosto = document.getElementById("filtro-sin-costo");
   btnCosto.classList.toggle("oculto", faltan === 0 && filtroActual !== "sin-costo");
   btnCosto.textContent = `Sin costo (${faltan})`;
+  if (typeof actualizarBotonesComparador === "function") actualizarBotonesComparador();
 }
 
 function renderizarLista() {
@@ -1531,6 +1537,7 @@ function abrirFicha(prod) {
   const bloqueCostos = document.querySelector(".ficha-costos");
   bloqueCostos.open = false;
   bloqueCostos.classList.toggle("oculto", !permisos.costos);
+  if (typeof dibujarPreciosProvFicha === "function") dibujarPreciosProvFicha(prod);
 
   const puedeEditar = permisos.crear || permisos.stock || permisos.precios;
   document.getElementById("btn-editar-ficha").classList.toggle("oculto", !puedeEditar);
@@ -2048,6 +2055,7 @@ async function salirSinPreguntar(mensaje = "") {
   guardarSesion(null);
   guardarPerfil(null);
   limpiarProveedoresYPedidos();
+  if (typeof limpiarPreciosProv === "function") limpiarPreciosProv();
   localStorage.removeItem(CLAVE_ULTIMA_MARCA);
   ultimaCompleta = 0;
   await limpiarDatosLocales();
