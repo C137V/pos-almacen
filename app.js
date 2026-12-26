@@ -2324,21 +2324,24 @@ function iniciarCiclos() {
 const CLAVE_REINTENTO_ARRANQUE = "pos_reintento_arranque";
 let appArrancada = false;
 
-(async function init() {
-  setTimeout(() => { if (!appArrancada) arranqueTrabado(); }, 15000);
+// IMPORTANTE: la app arranca recién cuando llegaron TODOS sus archivos
+// (caja.js, pin.js, etc.). Con internet lento, antes arrancaba con algunos
+// todavía en camino, fallaba y quedaba la pantalla vacía hasta refrescar.
+async function init() {
+  setTimeout(() => { if (!appArrancada) arranqueTrabado(); }, 20000);
   try {
     await iniciarApp();
     appArrancada = true;
     try { sessionStorage.removeItem(CLAVE_REINTENTO_ARRANQUE); } catch {}
     quitarPantallaCargando();
   } catch (err) {
-    if (err?.message === "base-trabada") { arranqueTrabado(); return; }
-    // Otro error: seguir mostrando la app como antes
-    appArrancada = true;
     console.error(err);
-    quitarPantallaCargando();
+    // Cualquier falla al abrir: recargar sola (como refrescar a mano)
+    arranqueTrabado();
   }
-})();
+}
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
+else init();
 
 function arranqueTrabado() {
   if (appArrancada) return;
