@@ -140,9 +140,24 @@ let fotoActualBase64 = null;
 let sincronizando = false;
 let sincronizandoDesde = 0;
 
+// A veces el celular, al abrir la app "en frío", se traba abriendo esta base
+// y no contesta nunca. Si en 5 segundos no abrió, se avisa para recargar sola.
 function iniciarDB() {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    let terminado = false;
+    const espera = setTimeout(() => {
+      if (terminado) return;
+      terminado = true;
+      reject(new Error("base-trabada"));
+    }, 5000);
+    let request;
+    try {
+      request = indexedDB.open(DB_NAME, DB_VERSION);
+    } catch (err) {
+      clearTimeout(espera);
+      reject(err);
+      return;
+    }
 
     request.onupgradeneeded = (e) => {
       const database = e.target.result;
@@ -156,11 +171,21 @@ function iniciarDB() {
     };
 
     request.onsuccess = (e) => {
-      db = e.target.result;
+      const base = e.target.result;
+      if (terminado) { base.close(); return; } // llegó tarde: ya se está recargando
+      terminado = true;
+      clearTimeout(espera);
+      db = base;
+      db.onversionchange = () => db.close();
       resolve(db);
     };
 
-    request.onerror = (e) => reject(e.target.error);
+    request.onerror = (e) => {
+      if (terminado) return;
+      terminado = true;
+      clearTimeout(espera);
+      reject(e.target.error);
+    };
   });
 }
 
@@ -2293,15 +2318,47 @@ function iniciarCiclos() {
   });
 }
 
+// Si la app se traba al abrir (pasa a veces en el celular al abrirla "en frío"),
+// se recarga sola, igual que cuando se refresca a mano. Hasta 2 veces seguidas;
+// si sigue sin abrir, muestra un botón para recargar (nunca la pantalla vacía).
+const CLAVE_REINTENTO_ARRANQUE = "pos_reintento_arranque";
+let appArrancada = false;
+
 (async function init() {
-  // Si algo tarda, que al menos se vea "Abriendo…" y no una pantalla vacía
-  setTimeout(quitarPantallaCargando, 10000);
+  setTimeout(() => { if (!appArrancada) arranqueTrabado(); }, 15000);
   try {
     await iniciarApp();
-  } finally {
+    appArrancada = true;
+    try { sessionStorage.removeItem(CLAVE_REINTENTO_ARRANQUE); } catch {}
+    quitarPantallaCargando();
+  } catch (err) {
+    if (err?.message === "base-trabada") { arranqueTrabado(); return; }
+    // Otro error: seguir mostrando la app como antes
+    appArrancada = true;
+    console.error(err);
     quitarPantallaCargando();
   }
 })();
+
+function arranqueTrabado() {
+  if (appArrancada) return;
+  let intentos = 0;
+  try { intentos = Number(sessionStorage.getItem(CLAVE_REINTENTO_ARRANQUE)) || 0; } catch {}
+  if (intentos < 2) {
+    try { sessionStorage.setItem(CLAVE_REINTENTO_ARRANQUE, String(intentos + 1)); } catch {}
+    location.reload();
+    return;
+  }
+  const pantalla = document.getElementById("pantalla-cargando");
+  if (!pantalla) return;
+  pantalla.innerHTML = `<div class="logo-cargando">K</div>
+    <span>La app no terminó de abrir.</span>
+    <button type="button" class="btn-primario" id="btn-reintentar-arranque">Volver a intentar</button>`;
+  document.getElementById("btn-reintentar-arranque").addEventListener("click", () => {
+    try { sessionStorage.removeItem(CLAVE_REINTENTO_ARRANQUE); } catch {}
+    location.reload();
+  });
+}
 
 function quitarPantallaCargando() {
   document.getElementById("pantalla-cargando")?.remove();
