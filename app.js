@@ -816,6 +816,7 @@ async function sincronizarTodo() {
       await bajarCategorias().catch(() => {});
       await descargarProveedores();
       if (permisos.costos && typeof sincronizarPreciosProv === "function") await sincronizarPreciosProv().catch(() => {});
+      if (typeof sincronizarFaltantes === "function") await sincronizarFaltantes().catch(() => {});
       if (permisos.pedidos) await sincronizarPedidos();
       if (permisos.caja) {
         await sincronizarCaja();
@@ -1905,6 +1906,7 @@ function aplicarPermisosUI() {
   actualizarPestanas();
   const nombre = perfil?.nombre || sesion?.user?.email || "";
   document.getElementById("usuario-actual").textContent = nombre + (permisos.socio ? " (socia)" : permisos.dueno ? " (dueño)" : "");
+  if (typeof actualizarBotonFaltantes === "function") actualizarBotonFaltantes();
 }
 
 let ciclosIniciados = false;
@@ -2081,6 +2083,7 @@ async function salirSinPreguntar(mensaje = "") {
   guardarPerfil(null);
   limpiarProveedoresYPedidos();
   if (typeof limpiarPreciosProv === "function") limpiarPreciosProv();
+  if (typeof limpiarFaltantes === "function") limpiarFaltantes();
   localStorage.removeItem(CLAVE_ULTIMA_MARCA);
   ultimaCompleta = 0;
   await limpiarDatosLocales();

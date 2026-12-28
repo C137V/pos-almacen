@@ -649,7 +649,9 @@ function mostrarEditorPedido() {
     const prod = productosCache.find((x) => x.id === f.producto_id);
     return prod && estaBajo(prod) ? 0 : 1;
   };
-  filasPedido.sort((a, b) => bajo(a) - bajo(b) || a.nombre.localeCompare(b.nombre, "es"));
+  // Lo anotado en Faltantes va primero de todo
+  const falta = (f) => (typeof faltanteDeProducto === "function" && faltanteDeProducto(f.producto_id) ? 0 : 1);
+  filasPedido.sort((a, b) => falta(a) - falta(b) || bajo(a) - bajo(b) || a.nombre.localeCompare(b.nombre, "es"));
 
   // Lista para "agregar otro producto"
   document.getElementById("lista-todos-productos").innerHTML = productosCache
@@ -681,8 +683,9 @@ function renderizarFilasPedido() {
   filasPedido.forEach((f) => {
     const prod = productosCache.find((x) => x.id === f.producto_id);
     const bajo = prod && estaBajo(prod);
+    const falta = typeof faltanteDeProducto === "function" ? faltanteDeProducto(f.producto_id) : null;
     const fila = document.createElement("div");
-    fila.className = "fila-pedido";
+    fila.className = "fila-pedido" + (falta ? " con-faltante" : "");
 
     let opciones = "";
     if (prod?.venta_por_peso || f.unidad === "kg") {
@@ -694,7 +697,7 @@ function renderizarFilasPedido() {
 
     fila.innerHTML = `
       <div>
-        <div class="nombre">${esc(f.nombre)}</div>
+        <div class="nombre">${esc(f.nombre)}${falta ? ` <span class="falta-marca ${falta.tipo}">📋 ${esc(TIPOS_FALTA[falta.tipo].texto)}</span>` : ""}</div>
         <div class="info ${bajo ? "bajo" : ""}">${
           prod ? `Stock: ${esc(formatoCantidad(prod.stock, prod))}${bajo ? ` (mín. ${esc(formatoCantidad(prod.stock_minimo, prod))}) ⚠️` : ""}` : "Producto ya no existe"
         }</div>
@@ -926,6 +929,7 @@ document.getElementById("btn-pedido-recibir").addEventListener("click", async ()
   delete p._nuevo;
   p.estado = "recibido";
   guardarPedido(JSON.parse(JSON.stringify(p)));
+  if (typeof quitarFaltantesRecibidos === "function") quitarFaltantesRecibidos(p);
   cerrarEditorPedido();
   await recargarDatos();
   sincronizarTodo();
