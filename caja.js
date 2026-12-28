@@ -275,6 +275,7 @@ function abrirVenta() {
   document.getElementById("venta-detalle").value = "";
   document.getElementById("venta-cliente").value = "";
   document.getElementById("venta-categoria").value = "Venta Mostrador";
+  if (typeof alAbrirVentaTarjeta === "function") alAbrirVentaTarjeta();
   quitarFiadoDeVenta();
   seleccionarMedioVenta(null);
   modalVenta.classList.remove("oculto");
@@ -339,7 +340,10 @@ function irPasoVenta(n) {
 }
 
 function montoVenta() {
-  return redondear(parseFloat(document.getElementById("venta-monto").value) || 0);
+  const base = parseFloat(document.getElementById("venta-monto").value) || 0;
+  // Premio de la tarjeta de compras (si el cliente lo usa en esta compra)
+  const premio = typeof descuentoTarjetaVenta === "function" ? descuentoTarjetaVenta(base) : 0;
+  return redondear(base - premio);
 }
 
 // Lo que se cobra en total: la compra + el fiado que se suma (si hay)
@@ -365,6 +369,7 @@ function actualizarTotalVenta() {
   }
   actualizarVuelto();
   actualizarDescuentosVenta();
+  if (typeof dibujarChipTarjeta === "function" && typeof ventaTarjeta !== "undefined" && ventaTarjeta) dibujarChipTarjeta();
 }
 
 document.getElementById("btn-sumar-fiado-venta").addEventListener("click", () => {
@@ -495,7 +500,8 @@ function guardarVenta() {
   }
   const { detalle, descuento, neto } = calcularDescuentos(monto, ventaMedio);
   const items = itemsDeEstaVenta();
-  registrarMovimiento({
+  const montoSinPremio = redondear(parseFloat(document.getElementById("venta-monto").value) || 0);
+  const movVenta = registrarMovimiento({
     tipo: "ingreso",
     categoria: document.getElementById("venta-categoria").value,
     medio: ventaMedio,
@@ -513,6 +519,12 @@ function guardarVenta() {
   confirmarBoton("btn-venta", "Cobrado");
   const conFiado = fiado ? ` + fiado de ${fiado.cliente.nombre} ${fmt(fiado.saldo)} = ${fmt(total)}` : "";
   avisar(vuelto ? `✅ Venta de ${fmt(monto)}${conFiado}. Vuelto: ${fmt(vuelto)}` : `✅ Venta de ${fmt(monto)}${conFiado} (${medioPorId(ventaMedio).nombre}) guardada`);
+  // Tarjeta de compras: huellita o premio (lo controla Supabase)
+  if (typeof alGuardarVentaTarjeta === "function" && ventaTarjeta) {
+    const tarjetaDeEstaVenta = ventaTarjeta;
+    ventaTarjeta = null;
+    setTimeout(() => alGuardarVentaTarjeta(movVenta, montoSinPremio, tarjetaDeEstaVenta), 1200);
+  }
 }
 
 document.getElementById("btn-guardar-venta").addEventListener("click", guardarVenta);

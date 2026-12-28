@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi tarjeta · Almacén Khali</title>
+<meta name="description" content="Tu tarjeta de compras del Almacén Khali: juntá huellitas y ganá descuento.">
+<meta name="theme-color" content="#3a9419">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--naranja:#f7931e;--verde:#3a9419;--perro:#2b1a10;--tostado:#e08a2c;--manzana:#e53935;--oro:#ffd54a;--crema:#fffaf0;--fondo:#eaf6dc}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--fondo);color:var(--perro);font:16px/1.5 Nunito,system-ui,sans-serif;min-height:100vh}
+main{max-width:420px;margin:auto;padding:18px 14px 40px}
+h1,h2{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0}
+button,input{font:inherit}
+input{width:100%;min-height:50px;border-radius:14px;border:2px solid #aed581;background:#fff;color:var(--perro);padding:0 14px;font-size:17px}
+input:focus-visible,button:focus-visible{outline:3px solid var(--naranja);outline-offset:2px}
+label{display:block;font-weight:800;font-size:14px;margin:14px 0 5px;color:#5b4a2e}
+.btn{width:100%;min-height:54px;border-radius:16px;border:3px solid var(--perro);background:var(--naranja);color:var(--perro);font-weight:800;font-size:18px;cursor:pointer;margin-top:16px}
+.btn:disabled{opacity:.6}
+.link{background:none;border:none;color:#2e6b10;font-weight:800;text-decoration:underline;cursor:pointer;padding:12px 4px;font-size:15px;width:100%}
+.err{color:#b71c1c;font-weight:800;min-height:22px;margin-top:8px;font-size:15px}
+.centro{text-align:center}
+.logo-grande{width:130px;height:130px;display:block;margin:4px auto 6px;border-radius:50%;background:#fff;border:4px solid var(--perro);object-fit:contain}
+.reglas{background:#fff;border:2px dashed #aed581;border-radius:16px;padding:12px 14px;margin-top:14px;font-size:15px}
+.tk{border-radius:24px;overflow:hidden;background:var(--crema);border:3px solid var(--perro)}
+.tk-top{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--verde);color:#fff}
+.tk-top img{width:76px;height:76px;border-radius:50%;background:#fff;border:3px solid var(--perro);object-fit:contain;flex:none}
+.tk-top .nom{font:800 26px/1 "Baloo 2",sans-serif}
+.tk-top .sub{font-size:13px;font-weight:800;color:#eaffd6}
+.cont{margin-left:auto;text-align:center;background:var(--perro);color:#fff;border-radius:14px;padding:6px 10px;flex:none}
+.cont b{display:block;font:800 26px/1 "Baloo 2",sans-serif;color:var(--oro)}
+.cont span{font-size:11px;font-weight:800}
+.band{background:var(--naranja);padding:12px 14px;display:flex;align-items:center;gap:12px;border-top:3px solid var(--perro);border-bottom:3px solid var(--perro)}
+.band.lista{background:var(--oro)}
+.band .big{font:800 25px/1.05 "Baloo 2",sans-serif}
+.band .ico{width:56px;height:56px;border-radius:50%;background:var(--manzana);display:grid;place-items:center;flex:none;border:3px solid var(--perro)}
+.sellos{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;padding:14px}
+.st{aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-weight:800}
+.st.on{background:var(--tostado);border:3px solid var(--perro)}
+.st.off{border:2.5px dashed #9ccc65;color:#7cb342;background:#f4fbe9;font-size:14px}
+.st.pr{background:var(--manzana);color:#fff;font:800 15px "Baloo 2",sans-serif;border:3px solid var(--perro)}
+.st svg{width:58%;height:58%}
+.tk-pie{display:flex;justify-content:space-between;align-items:flex-end;border-top:2.5px dashed #c5e1a5;padding:12px 14px 14px;gap:10px}
+.chico{font-size:12px;color:#6d4c26;font-weight:800}
+.codigo{font:800 38px/1 "Baloo 2",sans-serif;letter-spacing:5px;background:var(--oro);border-radius:12px;padding:5px 10px 0;border:3px solid var(--perro);display:inline-block}
+.nota{font-size:14px;color:#5b4a2e;text-align:center;margin-top:12px}
+.inactiva{background:#fff3e0;border:2px solid var(--naranja);border-radius:14px;padding:10px 12px;margin-top:12px;font-weight:800;text-align:center}
+@media (prefers-reduced-motion:no-preference){.st.nuevo{animation:pop .6s}@keyframes pop{0%{transform:scale(.3) rotate(-25deg)}70%{transform:scale(1.18)}100%{transform:scale(1)}}}
+</style>
+</head>
+<body>
+<main id="app"><p class="centro" style="margin-top:40vh">Cargando tu tarjeta…</p></main>
+<script>
+{
+const URL_SB = "https://nakkgpxdalqtcegauesv.supabase.co";
+const KEY = "sb_publishable_FEPHmCnIzLaijhSZgCWpBQ_tgtZC0IY";
+const CLAVE = "khali_tarjeta";
+const app = document.getElementById("app");
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pesos = (n) => "$" + Math.round(Number(n) || 0).toLocaleString("es-UY");
+const PATA = '<svg viewBox="0 0 64 64" aria-hidden="true"><g fill="#2b1a10"><ellipse cx="18" cy="24" rx="6.5" ry="8.5"/><ellipse cx="32" cy="17" rx="6.5" ry="8.5"/><ellipse cx="46" cy="24" rx="6.5" ry="8.5"/><ellipse cx="10" cy="38" rx="5.5" ry="7" transform="rotate(-20 10 38)"/><ellipse cx="54" cy="38" rx="5.5" ry="7" transform="rotate(20 54 38)"/><path d="M32 30c-9 0-17 10-17 18 0 6 5 9 10 8 3-.6 4.5-2 7-2s4 1.4 7 2c5 1 10-2 10-8 0-8-8-18-17-18z"/></g></svg>';
+const REGALO = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg>';
+const CANASTA = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 10l3-6M19 10l-3-6M3 10h18l-2 9a2 2 0 0 1-2 1.6H7A2 2 0 0 1 5 19z"/><path d="M10 14v3M14 14v3"/></svg>';
+
+let guardado = null;
+try { guardado = JSON.parse(localStorage.getItem(CLAVE)); } catch {}
+let antes = guardado?.datos?.sellos ?? null;
+
+async function rpc(fn, args) {
+  const r = await fetch(`${URL_SB}/rest/v1/rpc/${fn}`, {
+    method: "POST",
+    headers: { apikey: KEY, "Content-Type": "application/json" },
+    body: JSON.stringify(args)
+  });
+  const txt = await r.text();
+  let data = null;
+  try { data = txt ? JSON.parse(txt) : null; } catch {}
+  if (!r.ok) throw new Error(data?.message || "No se pudo conectar. Probá de nuevo.");
+  return data;
+}
+
+function guardar(token, datos) {
+  guardado = { token, datos, cuando: Date.now() };
+  try { localStorage.setItem(CLAVE, JSON.stringify(guardado)); } catch {}
+}
+
+function pantallaAlta(msg = "") {
+  app.innerHTML = `
+    <img class="logo-grande" src="icons/icon-192.png" alt="Almacén Khali">
+    <h1 class="centro" style="font-size:32px">Tu tarjeta de compras</h1>
+    <p class="centro" style="margin:6px 0 0">Juntá huellitas con tus compras y ganá descuento en el Almacén Khali.</p>
+    <form id="f-alta" novalidate>
+      <label for="nom">Tu nombre</label>
+      <input id="nom" autocomplete="name" maxlength="60" required>
+      <label for="tel">Tu teléfono</label>
+      <input id="tel" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="099 123 456" required>
+      <div class="err" id="err" aria-live="polite">${esc(msg)}</div>
+      <button class="btn" type="submit" id="crear">Crear mi tarjeta</button>
+    </form>
+    <button class="link" id="ir-rec" type="button">Ya tengo tarjeta (cambié de celular)</button>
+    <p class="nota">Tu teléfono es solo para recuperar la tarjeta si cambiás de celular.</p>`;
+  document.getElementById("ir-rec").onclick = () => pantallaRecuperar();
+  document.getElementById("f-alta").onsubmit = async (e) => {
+    e.preventDefault();
+    const nombre = document.getElementById("nom").value.trim();
+    const tel = document.getElementById("tel").value.replace(/\D/g, "");
+    const err = document.getElementById("err");
+    if (nombre.length < 2) { err.textContent = "Escribí tu nombre."; return; }
+    if (tel.length < 8) { err.textContent = "Escribí tu teléfono (8 números o más)."; return; }
+    const b = document.getElementById("crear"); b.disabled = true; b.textContent = "Creando…";
+    try {
+      const d = await rpc("tarjeta_crear", { p_nombre: nombre, p_telefono: tel });
+      const token = d.token; delete d.token;
+      guardar(token, d); antes = d.sellos;
+      pantallaTarjeta(d, true);
+    } catch (x) {
+      err.textContent = x.message;
+      b.disabled = false; b.textContent = "Crear mi tarjeta";
+      if (/ya tiene tarjeta/i.test(x.message)) {
+        err.innerHTML = `${esc(x.message)} <button class="link" type="button" id="ir-rec2" style="width:auto;padding:0">Recuperarla</button>`;
+        document.getElementById("ir-rec2").onclick = () => pantallaRecuperar(tel);
+      }
+    }
+  };
+}
+
+function pantallaRecuperar(tel = "") {
+  app.innerHTML = `
+    <img class="logo-grande" src="icons/icon-192.png" alt="Almacén Khali">
+    <h1 class="centro" style="font-size:30px">Recuperar mi tarjeta</h1>
+    <p class="centro" style="margin:6px 0 0">Poné tu teléfono y los 4 números de tu tarjeta. Si no te acordás del código, pedíselo a la caja.</p>
+    <form id="f-rec" novalidate>
+      <label for="tel">Tu teléfono</label>
+      <input id="tel" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" value="${esc(tel)}">
+      <label for="cod">Código de 4 números</label>
+      <input id="cod" inputmode="numeric" maxlength="4" autocomplete="off" style="letter-spacing:6px;font-weight:800;font-size:22px">
+      <div class="err" id="err" aria-live="polite"></div>
+      <button class="btn" type="submit" id="rec">Recuperar</button>
+    </form>
+    <button class="link" id="volver" type="button">No tengo tarjeta: crear una</button>`;
+  document.getElementById("volver").onclick = () => pantallaAlta();
+  document.getElementById("f-rec").onsubmit = async (e) => {
+    e.preventDefault();
+    const err = document.getElementById("err");
+    const t = document.getElementById("tel").value.replace(/\D/g, "");
+    const c = document.getElementById("cod").value.replace(/\D/g, "");
+    if (t.length < 8 || c.length !== 4) { err.textContent = "Completá el teléfono y los 4 números."; return; }
+    const b = document.getElementById("rec"); b.disabled = true;
+    try {
+      const d = await rpc("tarjeta_recuperar", { p_telefono: t, p_codigo: c });
+      if (d?.error) { err.textContent = d.error; b.disabled = false; return; }
+      const token = d.token; delete d.token;
+      guardar(token, d); antes = d.sellos;
+      pantallaTarjeta(d);
+    } catch (x) { err.textContent = x.message; b.disabled = false; }
+  };
+}
+
+function pantallaTarjeta(d, recien = false, sinConexion = false) {
+  const meta = d.meta || 10, s = Math.min(d.sellos, meta), lista = s >= meta, falta = meta - s;
+  const nuevo = antes !== null && s > antes ? s - 1 : -1;
+  antes = s;
+  const medios = (d.medios || []).map((m) => ({ efectivo: "efectivo", transferencia: "transferencia", debito: "débito", credito: "crédito" }[m] || m)).join(" o ");
+  app.innerHTML = `
+    <div class="tk">
+      <div class="tk-top"><img src="icons/icon-192.png" alt="Almacén Khali">
+        <div><div class="nom">Almacén Khali</div><div class="sub">Tu tarjeta de compras</div></div>
+        <div class="cont"><b>${s}/${meta}</b><span>huellitas</span></div></div>
+      <div class="band ${lista ? "lista" : ""}"><div style="flex:1"><div style="font-size:12px;font-weight:800">Premio</div>
+        <div class="big">${esc(d.pct)}% de descuento</div>
+        <div style="font-size:14px;font-weight:800">${lista ? "¡Completa! Se aplica en tu próxima compra" : `Te ${falta === 1 ? "falta 1 compra" : `faltan ${falta} compras`}`}</div></div>
+        <div class="ico">${lista ? REGALO : CANASTA}</div></div>
+      <div class="sellos" role="img" aria-label="${s} de ${meta} huellitas">${Array.from({ length: meta }, (_, i) =>
+        i < s ? `<div class="st on ${i === nuevo ? "nuevo" : ""}">${PATA}</div>` : i === meta - 1 ? `<div class="st pr">${esc(d.pct)}%</div>` : `<div class="st off">${i + 1}</div>`).join("")}</div>
+      <div class="tk-pie"><div><div class="chico">Cliente</div><div style="font-weight:800;font-size:18px">${esc(d.nombre)}</div></div>
+        <div style="text-align:right"><div class="chico" style="margin-bottom:5px">Decí este código en la caja</div><div class="codigo">${esc(d.codigo)}</div></div></div>
+    </div>
+    ${d.activa === false ? `<div class="inactiva">Esta tarjeta está dada de baja. Consultá en el almacén.</div>` : ""}
+    <div class="reglas">🐾 Cada compra de <strong>${pesos(d.minimo)} o más</strong> pagada en ${esc(medios)} suma una huellita. Con ${meta}, tenés <strong>${esc(d.pct)}% de descuento</strong> en la siguiente compra.${d.completas ? `<br>Ya completaste ${d.completas} tarjeta${d.completas > 1 ? "s" : ""}. ¡Gracias!` : ""}</div>
+    <p class="nota">${sinConexion ? "Sin conexión: esto es lo último que se vio." : recien ? "¡Listo! Guardá esta página en tu pantalla de inicio para tenerla a mano." : "Se actualiza sola cada vez que la abrís."}</p>
+    <button class="link" id="act" type="button">Actualizar</button>`;
+  document.getElementById("act").onclick = () => cargar(true);
+}
+
+async function cargar(manual = false) {
+  if (!guardado?.token) { pantallaAlta(); return; }
+  if (guardado.datos && !manual) pantallaTarjeta(guardado.datos);
+  try {
+    const d = await rpc("tarjeta_ver", { p_token: guardado.token });
+    if (!d) { localStorage.removeItem(CLAVE); guardado = null; pantallaAlta("No encontramos tu tarjeta. Creá una nueva o recuperala."); return; }
+    guardar(guardado.token, d);
+    pantallaTarjeta(d);
+  } catch {
+    if (guardado.datos) pantallaTarjeta(guardado.datos, false, true);
+    else pantallaAlta("No hay conexión. Probá de nuevo en un rato.");
+  }
+}
+
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && guardado?.token) cargar(); });
+cargar();
+}
+</script>
+</body>
+</html>
