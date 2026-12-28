@@ -1532,3 +1532,54 @@ body.modo-noche .btn-mas-barato.hay { border-color: #166534; color: #4ade80; }
   #modal-mas-barato .cmp-fila { grid-template-columns: 1fr auto; }
   #modal-mas-barato .cmp-fila-nombre { grid-column: auto; }
 }
+
+/* ---------- FALTANTES (la libretita) ---------- */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+#btn-faltantes { background: #f59e0b; color: #1f1400; border-color: #d97706; font-weight: 700; }
+#btn-faltantes:hover { background: #fbbf24; }
+.falta-num { display: inline-block; min-width: 1.4em; padding: 0 5px; margin-left: 2px; border-radius: 999px; background: #1f1400; color: #fde68a; font-size: 0.75rem; text-align: center; }
+.pestana { position: relative; }
+.pestana-num { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #f59e0b; color: #1f1400; font-size: 0.7rem; font-weight: 700; line-height: 18px; text-align: center; margin-left: 4px; }
+@media (max-width: 699px) { .pestana-num { position: absolute; top: 2px; left: 50%; margin-left: 6px; } }
+.falta-modal { max-width: 480px; }
+#falta-in { width: 100%; font-size: 1.1rem; padding: 12px 14px; }
+.falta-sug { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.falta-sug:empty { display: none; }
+.falta-sug button { border: 1px solid var(--borde); background: var(--tarjeta); color: inherit; border-radius: 999px; padding: 6px 12px; font-size: 0.9rem; cursor: pointer; }
+.falta-tipos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 10px 0 6px; }
+.falta-btn { border: 2px solid transparent; border-radius: 12px; padding: 10px 4px; font-weight: 700; font-size: 0.88rem; cursor: pointer; min-height: 46px; line-height: 1.15; }
+.falta-btn.termino { background: #dc2626; color: #fff; }
+.falta-btn.poco { background: #fde68a; color: #713f12; }
+.falta-btn.cliente { background: #dbeafe; color: #1e3a8a; }
+.falta-btn:active { transform: scale(0.97); }
+.falta-cuenta { font-size: 0.85rem; color: var(--gris); text-align: right; min-height: 1.2em; margin-top: 6px; }
+.falta-lista { list-style: none; margin: 0; padding: 0; }
+.falta-item { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--borde); }
+.falta-nombre { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; text-align: left; background: none; border: none; color: inherit; padding: 12px 2px; cursor: pointer; font: inherit; }
+.falta-txt { font-size: 1.1rem; font-weight: 600; }
+.falta-marca { font-size: 0.72rem; font-weight: 700; border-radius: 6px; padding: 2px 7px; }
+.falta-marca.termino { background: #fee2e2; color: #991b1b; }
+.falta-marca.poco { background: #fef3c7; color: #92400e; }
+.falta-marca.cliente { background: #dbeafe; color: #1e40af; }
+.falta-extra { font-size: 0.8rem; color: var(--gris); }
+.falta-detalle { flex-basis: 100%; font-size: 0.8rem; color: var(--gris); }
+.falta-tachar { flex: none; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--borde); background: var(--tarjeta); color: #15803d; font-size: 1.2rem; cursor: pointer; }
+.falta-tachar:hover { background: #dcfce7; }
+.falta-vacio { padding: 18px 0; text-align: center; color: var(--gris); }
+.falta-pasar, .falta-volver { width: 100%; margin-top: 12px; }
+.falta-volver { margin: 4px 0 8px; }
+.falta-grupo { display: grid; gap: 2px; width: 100%; text-align: left; border: 1px solid var(--borde); background: var(--tarjeta); color: inherit; border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; cursor: pointer; font: inherit; }
+.falta-grupo span { font-size: 0.88rem; color: var(--gris); }
+.falta-grupo em { font-style: normal; font-weight: 700; color: var(--primario); font-size: 0.9rem; }
+.falta-sinprov { display: grid; gap: 2px; border: 1px dashed var(--borde); border-radius: 12px; padding: 12px 14px; }
+.falta-sinprov span { font-size: 0.88rem; }
+.falta-sinprov small { color: var(--gris); }
+.fila-pedido.con-faltante { background: rgba(245, 158, 11, 0.08); border-radius: 8px; }
+.fila-pedido .falta-marca { margin-left: 4px; vertical-align: 1px; }
+body.modo-noche .falta-btn.poco { background: #854d0e; color: #fef3c7; }
+body.modo-noche .falta-btn.cliente { background: #1e3a8a; color: #dbeafe; }
+body.modo-noche .falta-marca.termino { background: #450a0a; color: #fecaca; }
+body.modo-noche .falta-marca.poco { background: #422006; color: #fde68a; }
+body.modo-noche .falta-marca.cliente { background: #172554; color: #bfdbfe; }
+body.modo-noche .falta-tachar:hover { background: #052e16; }
+@media (max-width: 560px) { .btn-faltantes { padding: 5px 8px; } .falta-btn { font-size: 0.8rem; } }
