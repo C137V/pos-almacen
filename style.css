@@ -1583,3 +1583,48 @@ body.modo-noche .falta-marca.poco { background: #422006; color: #fde68a; }
 body.modo-noche .falta-marca.cliente { background: #172554; color: #bfdbfe; }
 body.modo-noche .falta-tachar:hover { background: #052e16; }
 @media (max-width: 560px) { .btn-faltantes { padding: 5px 8px; } .falta-btn { font-size: 0.8rem; } }
+
+/* ---------- TARJETAS DE COMPRAS ---------- */
+.tarjeta-venta { margin: 8px 0 4px; padding: 10px 12px; border-radius: 14px; background: #f3fae9; border: 1.5px solid #c5e1a5; }
+.tarjeta-venta label { font-weight: 700; font-size: 0.92rem; }
+.tarjeta-venta small { font-weight: 400; color: var(--gris); }
+.tarjeta-cod { width: 100%; font-size: 1.3rem; font-weight: 800; letter-spacing: 4px; text-align: center; padding: 8px; margin-top: 4px; }
+.tarjeta-sug { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.tarjeta-sug:empty { display: none; }
+.tarjeta-sug button { border: 1px solid var(--borde); background: var(--tarjeta); color: inherit; border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+.tarjeta-chip { display: flex; align-items: center; gap: 10px; }
+.tarjeta-pata { width: 40px; height: 40px; border-radius: 50%; background: #e08a2c; border: 2.5px solid #2b1a10; display: grid; place-items: center; font-size: 1.2rem; flex: none; }
+.tarjeta-x { margin-left: auto; padding: 6px 10px; }
+.tarjeta-premio { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: #fff3c4; color: #5a3d00; border: 2px solid #f7931e; }
+.tarjeta-premio > div { flex: 1 1 180px; }
+.tarjeta-premio.guardado { background: #fffaf0; border-style: dashed; }
+.tarjeta-error { margin-top: 6px; color: var(--peligro); font-weight: 700; font-size: 0.9rem; }
+.panel-tarjetas-barra { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; margin-bottom: 14px; padding: 12px 14px; border-radius: 14px; border: 2px solid #2b1a10; background: #3a9419; color: #fff; cursor: pointer; font: inherit; }
+.panel-tarjetas-barra .item-sub { display: block; color: #eaffd6; }
+.panel-tarjetas-ver { margin-left: auto; background: #f7931e; color: #2b1a10; font-weight: 800; border-radius: 10px; padding: 6px 12px; border: 2px solid #2b1a10; white-space: nowrap; }
+.tarjetas-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 12px; }
+.tarjetas-resumen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.tarjetas-resumen div { background: #f3fae9; border-radius: 12px; padding: 10px; text-align: center; }
+.tarjetas-resumen b { display: block; font-size: 1.4rem; }
+.tarjetas-resumen span { font-size: 0.8rem; color: var(--gris); }
+#tj-buscar { width: 100%; margin-bottom: 8px; }
+.tarjeta-fila { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px 4px; border: none; border-bottom: 1px solid var(--borde); background: none; color: inherit; cursor: pointer; font: inherit; }
+.tarjeta-fila.baja { opacity: 0.55; }
+.tarjeta-fila-nom { flex: 1; min-width: 0; }
+.tarjeta-fila-nom .item-sub { display: block; }
+.tarjeta-mini { font-weight: 800; background: #e08a2c; color: #2b1a10; border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+.tarjeta-detalle h3 { margin: 12px 0 2px; }
+.tarjeta-huellas { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 5px; margin: 10px 0; max-width: 420px; }
+.tarjeta-huellas span { aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-size: 0.75rem; border: 2px dashed #9ccc65; color: #7cb342; }
+.tarjeta-huellas span.on { background: #e08a2c; border: 2px solid #2b1a10; }
+.tarjeta-movs { display: grid; }
+.tarjeta-mov { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--borde); font-size: 0.9rem; align-items: center; }
+.tarjeta-reglas fieldset { border: 1px solid var(--borde); border-radius: 12px; padding: 8px 12px; }
+.check-linea { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-weight: 400; }
+.btn-secundario.peligro { color: var(--peligro); border-color: var(--peligro); }
+body.modo-noche .tarjeta-venta { background: #13240b; border-color: #34502a; }
+body.modo-noche .tarjeta-premio { background: #3a2e05; color: #ffe9a3; }
+body.modo-noche .tarjeta-premio.guardado { background: #1f1a08; }
+body.modo-noche .tarjetas-resumen div { background: #13240b; }
+@media (max-width: 560px) { .tarjetas-resumen b { font-size: 1.1rem; } }
+#tj-buscar { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--borde); font-size: 1rem; background: var(--tarjeta); color: inherit; }
