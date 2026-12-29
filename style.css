@@ -1628,3 +1628,4 @@ body.modo-noche .tarjeta-premio.guardado { background: #1f1a08; }
 body.modo-noche .tarjetas-resumen div { background: #13240b; }
 @media (max-width: 560px) { .tarjetas-resumen b { font-size: 1.1rem; } }
 #tj-buscar { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--borde); font-size: 1rem; background: var(--tarjeta); color: inherit; }
+.pos-digitar { font-size: 1.05rem; margin-bottom: 2px; }

@@ -55,13 +55,27 @@ function horaCorta(iso) {
 // ==========================================
 // CÁLCULOS
 // ==========================================
+// Rebaja de IVA Ley 19.210: 2 puntos sobre lo gravado al 22% (como la calcula el POS).
+// En débito viene prendida si no se configuró otra cosa.
+const aplicaLey19210 = (medio) => medio.ley19210 ?? medio.id === "debito";
+const rebajaLey19210 = (monto) => redondear((monto * 2) / 122);
+
 function calcularDescuentos(monto, medioId) {
   const medio = medioPorId(medioId);
-  const detalle = (medio.descuentos || [])
+  const detalle = [];
+  let base = monto;
+  // Primero la rebaja de IVA: el cliente paga menos en el POS
+  if (aplicaLey19210(medio) && monto > 0) {
+    const rebaja = rebajaLey19210(monto);
+    detalle.push({ nombre: "Rebaja IVA Ley 19.210", porcentaje: 2, monto: rebaja, ley: true });
+    base = redondear(monto - rebaja);
+  }
+  // Después el arancel y los demás descuentos, sobre lo que pagó de verdad
+  (medio.descuentos || [])
     .filter((d) => Number(d.porcentaje) > 0)
-    .map((d) => ({ nombre: d.nombre, porcentaje: Number(d.porcentaje), monto: redondear((monto * Number(d.porcentaje)) / 100) }));
+    .forEach((d) => detalle.push({ nombre: d.nombre, porcentaje: Number(d.porcentaje), monto: redondear((base * Number(d.porcentaje)) / 100) }));
   const descuento = redondear(detalle.reduce((s, d) => s + d.monto, 0));
-  return { detalle, descuento, neto: redondear(monto - descuento) };
+  return { detalle, descuento, neto: redondear(monto - descuento), clientePaga: base };
 }
 
 function movimientosDelTurno(turnoId) {
@@ -413,13 +427,22 @@ function actualizarVuelto() {
 function actualizarDescuentosVenta() {
   const box = document.getElementById("paso-descuentos");
   const monto = totalACobrar();
-  const { detalle, neto } = calcularDescuentos(monto, ventaMedio);
-  const ver = detalle.length > 0 && (permisos.dueno || permisos.costos);
+  const { detalle, neto, clientePaga } = calcularDescuentos(monto, ventaMedio);
+  const verTodo = permisos.dueno || permisos.costos;
+  const ley = detalle.find((d) => d.ley);
+  // La rebaja de IVA la ve todo el mundo (cambia lo que paga el cliente); el arancel, solo el dueño
+  const ver = (detalle.length > 0 && verTodo) || !!ley;
   box.classList.toggle("oculto", !ver);
   if (!ver) return;
-  document.getElementById("venta-descuentos").innerHTML =
-    detalle.map((d) => `<div>${esc(d.nombre)} (${d.porcentaje}%): <strong>−${fmt(d.monto)}</strong></div>`).join("") +
-    `<div class="neto">Te quedan: <strong>${fmt(neto)}</strong></div>`;
+  // En el POS se digita SIEMPRE el total: la rebaja la hace el POS solo
+  const lineaLey = ley ? `<div class="pos-digitar">👉 Digitá en el POS: <strong>${fmt(monto)}</strong></div>
+    <div class="item-sub">El POS le descuenta solo la rebaja de IVA (Ley 19.210): −${fmt(ley.monto)}. El cliente termina pagando ${fmt(clientePaga)}.</div>` : "";
+  const otros = detalle.filter((d) => !d.ley);
+  document.getElementById("venta-descuentos").innerHTML = lineaLey + (verTodo
+    ? (ley ? `<div class="neto">Total del ticket del POS: <strong>${fmt(clientePaga)}</strong></div>` : "") +
+      otros.map((d) => `<div>${esc(d.nombre)} (${d.porcentaje}%): <strong>−${fmt(d.monto)}</strong></div>`).join("") +
+      (otros.length || !ley ? `<div class="neto">Te quedan${otros.length ? ` (después de ${esc(otros.map((d) => d.nombre.toLowerCase()).join(" y "))})` : ""}: <strong>${fmt(neto)}</strong></div>` : "")
+    : "");
 }
 
 document.getElementById("venta-monto").addEventListener("input", actualizarTotalVenta);
@@ -886,6 +909,10 @@ function dibujarConfigMedios() {
     const card = document.createElement("div");
     card.className = "usuario-card";
     let html = `<div class="usuario-nombre">${esc(m.nombre)}</div>`;
+    if (m.id !== "efectivo") {
+      html += `<label class="check-linea config-ley"><input type="checkbox" data-ley="${i}" ${aplicaLey19210(m) ? "checked" : ""}>
+        Rebaja de IVA Ley 19.210 (2 puntos): el cliente paga menos en el POS</label>`;
+    }
     m.descuentos.forEach((d, j) => {
       html += `
         <div class="fila-descuento">
@@ -899,7 +926,10 @@ function dibujarConfigMedios() {
     card.innerHTML = html;
     cont.appendChild(card);
   });
-  cont.querySelectorAll("input").forEach((inp) =>
+  cont.querySelectorAll("[data-ley]").forEach((c) =>
+    c.addEventListener("change", () => { configEditando.medios[c.dataset.ley].ley19210 = c.checked; })
+  );
+  cont.querySelectorAll("input[data-campo]").forEach((inp) =>
     inp.addEventListener("input", () => {
       const d = configEditando.medios[inp.dataset.i].descuentos[inp.dataset.j];
       d[inp.dataset.campo] = inp.dataset.campo === "porcentaje" ? parseFloat(inp.value) || 0 : inp.value;
