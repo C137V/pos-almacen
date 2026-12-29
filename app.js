@@ -817,6 +817,7 @@ async function sincronizarTodo() {
       await descargarProveedores();
       if (permisos.costos && typeof sincronizarPreciosProv === "function") await sincronizarPreciosProv().catch(() => {});
       if (typeof sincronizarFaltantes === "function") await sincronizarFaltantes().catch(() => {});
+      if (permisos.dueno && typeof sincronizarAvisos === "function") await sincronizarAvisos().catch(() => {});
       if (permisos.pedidos) await sincronizarPedidos();
       if (permisos.caja) {
         await sincronizarCaja();
@@ -1909,6 +1910,7 @@ function aplicarPermisosUI() {
   document.getElementById("usuario-actual").textContent = nombre + (permisos.socio ? " (socia)" : permisos.dueno ? " (dueño)" : "");
   if (typeof actualizarBotonFaltantes === "function") actualizarBotonFaltantes();
   if (typeof alAplicarPermisosTarjetas === "function") alAplicarPermisosTarjetas();
+  if (typeof alAplicarPermisosAvisos === "function") alAplicarPermisosAvisos();
 }
 
 let ciclosIniciados = false;
@@ -2087,6 +2089,7 @@ async function salirSinPreguntar(mensaje = "") {
   if (typeof limpiarPreciosProv === "function") limpiarPreciosProv();
   if (typeof limpiarFaltantes === "function") limpiarFaltantes();
   if (typeof limpiarTarjetas === "function") limpiarTarjetas();
+  if (typeof limpiarAvisos === "function") limpiarAvisos();
   localStorage.removeItem(CLAVE_ULTIMA_MARCA);
   ultimaCompleta = 0;
   await limpiarDatosLocales();

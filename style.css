@@ -1629,3 +1629,27 @@ body.modo-noche .tarjetas-resumen div { background: #13240b; }
 @media (max-width: 560px) { .tarjetas-resumen b { font-size: 1.1rem; } }
 #tj-buscar { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--borde); font-size: 1rem; background: var(--tarjeta); color: inherit; }
 .pos-digitar { font-size: 1.05rem; margin-bottom: 2px; }
+
+/* ---------- AVISOS DEL CORREO ---------- */
+.cartel-avisos { display: grid; gap: 6px; margin: 0 0 12px; }
+.aviso-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-radius: 14px; background: #e0f2fe; border: 2px solid #0284c7; color: #0c4a6e; }
+.aviso-fila.urgente { background: #fee2e2; border-color: #dc2626; color: #7f1d1d; }
+.aviso-icono { font-size: 1.4rem; }
+.aviso-texto { flex: 1 1 200px; min-width: 0; }
+.aviso-texto .item-sub { display: block; color: inherit; opacity: .85; }
+.aviso-btn { padding: 6px 12px; text-decoration: none; white-space: nowrap; }
+.aviso-mas { justify-self: start; }
+.panel-avisos-barra { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; margin-bottom: 14px; padding: 12px 14px; border-radius: 14px; border: 2px solid #0c4a6e; background: #0284c7; color: #fff; cursor: pointer; font: inherit; font-size: 1rem; }
+.panel-avisos-barra > span:first-child { font-size: 1.5rem; }
+.panel-avisos-barra .item-sub { display: block; color: #e0f2fe; }
+.avisos-tabla { display: grid; }
+.aviso-linea { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--borde); }
+.aviso-linea.hecho { opacity: .6; }
+.avisos-conectar { margin-top: 14px; border: 1px solid var(--borde); border-radius: 12px; padding: 10px 14px; }
+.avisos-conectar summary { cursor: pointer; font-weight: 700; }
+.avisos-pasos { padding-left: 20px; line-height: 1.5; }
+.avisos-pasos li { margin: 8px 0; }
+.avisos-codigo { display: grid; gap: 8px; margin-top: 6px; }
+.avisos-codigo textarea { width: 100%; font-family: ui-monospace, Consolas, monospace; font-size: 0.78rem; }
+body.modo-noche .aviso-fila { background: #082f49; color: #bae6fd; }
+body.modo-noche .aviso-fila.urgente { background: #450a0a; color: #fecaca; }
