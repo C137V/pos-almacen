@@ -139,7 +139,7 @@ async function dibujarPasosConectar() {
       <li>Google te va a pedir permiso: elegí tu cuenta → <strong>Configuración avanzada</strong> → <strong>Ir a Avisos almacén</strong> → <strong>Permitir</strong>. (Aparece ese cartel porque el programita es tuyo y no de una empresa.)</li>
       <li>¡Listo! Revisa tu correo cada hora. Para probar ya, elegí <strong>revisarCorreo</strong> y ▶ Ejecutar.</li>
     </ol>
-    <p class="item-sub">Busca los mails que digan <strong>monotributo</strong> de los últimos 14 días. Para sumar otros (UTE, OSE, el contador…) agregá una línea en <code>BUSQUEDAS</code>, o pedíselo a Claude.</p>
+    <p class="item-sub">Busca los avisos de BPS (<strong>"Aviso vencimiento de factura"</strong>) de los últimos 30 días. Para sumar otros (UTE, OSE, el contador…) agregá una línea en <code>BUSQUEDAS</code>, o pedíselo a Claude.</p>
     <p class="item-sub">🔒 Tu correo no sale de tu cuenta de Google: a la app solo llega el asunto, un resumen corto, el monto y el vencimiento del mail que coincide. Si alguna vez se compartió la llave sin querer: <button type="button" class="btn-link" id="avisos-nueva-llave">cambiar la llave</button> (después hay que pegar el programita de nuevo).</p>`;
   cont.querySelector("#avisos-copiar").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(codigo); avisar("Programita copiado ✔"); }
@@ -172,7 +172,7 @@ const LLAVE = "${llave}";
 
 // Qué mails buscar (como en el buscador de Gmail). Podés agregar más líneas.
 const BUSQUEDAS = [
-  { nombre: "Monotributo", consulta: "monotributo newer_than:14d" },
+  { nombre: "Monotributo BPS", consulta: '"Aviso vencimiento de factura" newer_than:30d' },
   // { nombre: "UTE", consulta: "from:ute newer_than:14d" },
 ];
 
