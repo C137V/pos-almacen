@@ -167,10 +167,19 @@
     b.addEventListener("click", () => {
       apagado = !apagado;
       try { localStorage.setItem(CLAVE, apagado ? "1" : "0"); } catch {}
+      // Prender las fiestas apaga el modo arcade (van uno o el otro)
+      if (!apagado && window.temaRetro?.prendido()) window.temaRetro.apagar(false);
       aplicar();
     });
     modo.before(b);
   }
+
+  function cambiar(prender) {
+    apagado = !prender;
+    try { localStorage.setItem(CLAVE, apagado ? "1" : "0"); } catch {}
+    aplicar();
+  }
+  window.fiestas = { prendido: () => !apagado, apagar: () => cambiar(false), prender: () => cambiar(true) };
 
   function iniciar() { botonFiestas(); aplicar(); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar, { once: true });

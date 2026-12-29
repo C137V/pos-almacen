@@ -1,0 +1,129 @@
+/* ==========================================================
+   TEMA "RETRO ARCADE"
+   Se activa con la clase body.tema-retro (botón 🕹️ arriba).
+   Letras pixeladas (Pixelify Sans y Silkscreen, licencia libre,
+   incluidas en /fuentes: andan sin internet).
+   ========================================================== */
+@font-face { font-family: "Pixelify"; src: url("fuentes/PixelifySans-Medium.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Silkscreen"; src: url("fuentes/Silkscreen-Regular.ttf") format("truetype"); font-display: swap; }
+
+body.tema-retro {
+  --noche: #17133a;
+  --noche-2: #221c55;
+  --violeta: #5b3fd1;
+  --violeta-osc: #2e2470;
+  --naranja: #f2792b;
+  --turquesa: #22b5a5;
+  --amarillo-r: #ffd23f;
+  --crema: #f6e7c8;
+  --crema-2: #efdcb4;
+  --tinta: #1a1433;
+  --primario: var(--violeta);
+  --primario-oscuro: var(--violeta-osc);
+  --fondo: var(--noche);
+  --tarjeta: var(--crema);
+  --texto: var(--tinta);
+  --gris: #6b5a86;
+  --borde: var(--tinta);
+  --linea: #d9c79f;
+  --exito: #15936f;
+  --peligro: #e2483a;
+  --amarillo: var(--amarillo-r);
+  --verde-venta: var(--turquesa);
+  --oscuro: var(--noche);
+  --sombra: 4px 4px 0 #0b0920;
+  background-color: var(--noche);
+  background-image:
+    linear-gradient(rgba(120, 100, 255, .09) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(120, 100, 255, .09) 1px, transparent 1px);
+  background-size: 22px 22px;
+  color: var(--tinta);
+}
+body.tema-retro, body.tema-retro * { font-family: "Pixelify", "Courier New", monospace !important; letter-spacing: .01em; }
+body.tema-retro *:not(.punto-verde):not(.foquito):not(.tarjeta-pata):not(.st):not(.falta-num):not(.pestana-num) { border-radius: 2px !important; }
+
+/* Lo que va en mayúsculas pixeladas */
+body.tema-retro h1, body.tema-retro h2, body.tema-retro h3, body.tema-retro h4,
+body.tema-retro .lateral-cabecera strong, body.tema-retro .historial-cabecera strong,
+body.tema-retro .btn-caja, body.tema-retro .pestana span:not(.tecla-pestana):not(.pestana-num), body.tema-retro .modal-header h2,
+body.tema-retro .tecla-pestana, body.tema-retro .badge {
+  font-family: "Silkscreen", "Courier New", monospace !important; text-transform: uppercase; letter-spacing: .04em;
+}
+
+/* Barra de arriba */
+body.tema-retro .topbar { background: #0f0c28 !important; color: var(--crema) !important; border-bottom: 3px solid var(--naranja) !important; }
+body.tema-retro .topbar h1 { color: var(--naranja); font-size: 1.35rem; text-shadow: 2px 2px 0 #000; }
+body.tema-retro .topbar .subtexto { color: #b9a9e8; }
+body.tema-retro .topbar > div:first-child::before { background: var(--turquesa) !important; color: var(--tinta) !important; border: 3px solid #000; box-shadow: 3px 3px 0 #000; font-family: "Silkscreen", monospace !important; }
+body.tema-retro .btn-topbar { background: var(--noche-2) !important; color: var(--crema) !important; border: 2px solid #3d3488 !important; box-shadow: 2px 2px 0 #000; }
+body.tema-retro .badge.online { background: #0d2b28 !important; color: #5ff2d9 !important; border: 2px solid var(--turquesa); }
+body.tema-retro #btn-faltantes { background: var(--amarillo-r) !important; color: var(--tinta) !important; border-color: #000 !important; }
+
+/* Menú de pestañas */
+body.tema-retro .pestanas { background: #0f0c28 !important; border-color: #3d3488 !important; }
+body.tema-retro .pestana { color: #c9bdf2 !important; }
+body.tema-retro .pestana.activa { background: var(--naranja) !important; color: var(--tinta) !important; box-shadow: 3px 3px 0 #000; }
+body.tema-retro .pestana.activa .tecla-pestana { background: var(--tinta) !important; color: var(--amarillo-r) !important; }
+body.tema-retro .tecla-pestana { background: #2e2470 !important; color: #c9bdf2 !important; }
+body.tema-retro .usuarios-en-linea, body.tema-retro .en-linea-titulo { color: #8f80c9 !important; }
+
+/* Ventanitas: tarjetas con barra de título y botoncitos */
+body.tema-retro .ticket, body.tema-retro .panel-lateral, body.tema-retro .historial-caja,
+body.tema-retro .card-producto, body.tema-retro .modal-contenido, body.tema-retro .tarjeta-caja {
+  background: var(--crema) !important; border: 3px solid var(--tinta) !important; box-shadow: 5px 5px 0 #0b0920 !important;
+}
+body.tema-retro .lateral-cabecera, body.tema-retro .historial-cabecera, body.tema-retro .modal-header {
+  background: var(--violeta) !important; color: var(--crema) !important; border-bottom: 3px solid var(--tinta) !important; position: relative;
+}
+body.tema-retro .lateral-cabecera *, body.tema-retro .historial-cabecera *, body.tema-retro .modal-header h2 { color: var(--crema) !important; }
+
+body.tema-retro .panel-fiados .lateral-cabecera { background: var(--naranja) !important; }
+body.tema-retro .panel-fiados .lateral-cabecera * { color: var(--tinta) !important; }
+
+/* Botones grandes de la caja: como teclas de máquina */
+body.tema-retro .btn-caja { border: 3px solid #000 !important; box-shadow: 5px 5px 0 #000 !important; transition: transform .06s; }
+body.tema-retro .btn-caja:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 #000 !important; }
+body.tema-retro .btn-caja.venta { background: var(--turquesa) !important; color: var(--tinta) !important; }
+body.tema-retro .btn-caja.egreso { background: var(--naranja) !important; color: var(--tinta) !important; }
+body.tema-retro .btn-caja small { background: var(--tinta) !important; color: var(--amarillo-r) !important; font-family: "Pixelify", monospace !important; text-transform: none; }
+
+/* Botones comunes */
+body.tema-retro .btn-primario { background: var(--violeta) !important; color: #fff !important; border: 3px solid #000 !important; box-shadow: 3px 3px 0 #000; }
+body.tema-retro .btn-secundario { background: var(--crema-2) !important; color: var(--tinta) !important; border: 2px solid var(--tinta) !important; box-shadow: 3px 3px 0 #0b0920; }
+body.tema-retro .btn-primario:active, body.tema-retro .btn-secundario:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #000; }
+body.tema-retro input, body.tema-retro select, body.tema-retro textarea {
+  background: #fffaf0 !important; color: var(--tinta) !important; border: 2px solid var(--tinta) !important; box-shadow: inset 2px 2px 0 rgba(0,0,0,.12);
+}
+body.tema-retro input:focus, body.tema-retro select:focus { outline: 3px solid var(--naranja) !important; outline-offset: 1px; }
+
+/* Textos sueltos sobre el fondo oscuro */
+body.tema-retro .caja-estado, body.tema-retro #vista-caja > .caja-estado * { color: var(--crema) !important; }
+body.tema-retro .caja-estado .btn-secundario { color: var(--tinta) !important; }
+
+body.tema-retro .inicial-turno { color: #c9bdf2 !important; }
+body.tema-retro .btn-mini { background: var(--crema-2) !important; color: var(--tinta) !important; border: 2px solid #000 !important; }
+
+/* Celular: tamaños para que entren las letras pixeladas */
+@media (max-width: 699px) {
+  body.tema-retro .topbar h1 { font-size: 1.05rem; }
+  body.tema-retro .btn-caja { font-size: 1.1rem !important; letter-spacing: .02em; }
+  body.tema-retro .pestana span:not(.tecla-pestana):not(.pestana-num) { font-family: "Pixelify", monospace !important; text-transform: none; letter-spacing: 0; font-size: .68rem; }
+  body.tema-retro .historial-cabecera strong, body.tema-retro .lateral-cabecera strong { font-size: .9rem; }
+}
+
+/* Cursor parpadeando antes de los títulos de las ventanitas */
+body.tema-retro .historial-cabecera strong::after, body.tema-retro .lateral-cabecera strong::after {
+  content: "_"; margin-left: 2px; animation: retroCursor 1s steps(1) infinite;
+}
+@keyframes retroCursor { 50% { opacity: 0; } }
+
+/* El tema retro manda aunque esté el modo oscuro */
+body.tema-retro.modo-noche { background-color: var(--noche); color: var(--tinta); }
+
+/* Botón 🕹️ */
+#btn-retro[aria-pressed="true"] { background: var(--naranja, #f2792b) !important; color: #1a1433 !important; }
+@media (prefers-reduced-motion: reduce) {
+  body.tema-retro .historial-cabecera strong::after, body.tema-retro .lateral-cabecera strong::after { animation: none; }
+}
+body.tema-retro .tarjeta-venta, body.tema-retro.modo-noche .tarjeta-venta { background: var(--crema-2) !important; border: 2px solid var(--tinta) !important; }
+body.tema-retro .tarjeta-premio, body.tema-retro.modo-noche .tarjeta-premio { background: var(--amarillo-r) !important; color: var(--tinta) !important; border: 2px solid #000 !important; }
