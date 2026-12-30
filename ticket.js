@@ -320,6 +320,8 @@ function renderizarTicket(resaltarId = null) {
   }
   elTotal.textContent = nuevoTotal;
   document.getElementById("ticket-cuenta").textContent = `${unidades} artículo${unidades === 1 ? "" : "s"}`;
+  // Cobro rápido abajo del ticket (sin tocar "Cobrar")
+  if (typeof actualizarCobroRapido === "function") actualizarCobroRapido();
 }
 
 // ---------- Buscador del ticket (código o nombre) ----------
@@ -370,7 +372,8 @@ inputTicket.addEventListener("keydown", (e) => {
   e.preventDefault();
   const valor = inputTicket.value.trim();
   if (!valor) {
-    // Enter con el buscador vacío: cobrar (o venta por monto si no hay ticket)
+    // Enter con el buscador vacío: cobrar acá abajo (o venta por monto si no hay ticket)
+    if (typeof irAlCobroRapido === "function" && irAlCobroRapido()) return;
     inputTicket.blur();
     abrirVenta();
     return;

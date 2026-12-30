@@ -1653,3 +1653,33 @@ body.modo-noche .tarjetas-resumen div { background: #13240b; }
 .avisos-codigo textarea { width: 100%; font-family: ui-monospace, Consolas, monospace; font-size: 0.78rem; }
 body.modo-noche .aviso-fila { background: #082f49; color: #bae6fd; }
 body.modo-noche .aviso-fila.urgente { background: #450a0a; color: #fecaca; }
+
+/* ---------- COBRO RÁPIDO (abajo del ticket) ---------- */
+.cobro-rapido { margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: var(--tarjeta); border: 2px solid var(--primario); outline: none; }
+.cobro-rapido:focus-visible { box-shadow: 0 0 0 3px rgba(37, 99, 235, .35); }
+.cobro-label { font-weight: 700; font-size: .95rem; margin-bottom: 6px; }
+.cobro-label small { font-weight: 400; color: var(--gris); }
+.cobro-medios { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; }
+.cobro-medios button { display: flex; align-items: center; gap: 6px; justify-content: center; min-height: 46px; border-radius: 12px; border: 1.5px solid var(--borde); background: var(--fondo); color: inherit; font-weight: 700; cursor: pointer; font-size: .95rem; }
+.cobro-medios button.activo { background: var(--primario); color: #fff; border-color: var(--primario); }
+.cobro-medios .tecla-medio { font-size: .75rem; opacity: .75; }
+.cobro-efectivo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; }
+.cobro-efectivo label { font-weight: 700; }
+#cobro-paga { width: 130px; font-size: 1.3rem; font-weight: 700; padding: 8px 10px; }
+.cobro-vuelto { font-size: 1.25rem; font-weight: 800; }
+.cobro-vuelto.ok { color: var(--exito, #15803d); }
+.cobro-vuelto.falta { color: var(--peligro); }
+.cobro-pos { margin-top: 10px; font-size: 1.05rem; }
+.cobro-tarjeta { margin-top: 10px; padding: 8px 10px; border-radius: 12px; background: #f3fae9; border: 1.5px solid #c5e1a5; }
+.cobro-tarjeta label { font-weight: 700; font-size: .9rem; }
+.cobro-tarjeta label small { font-weight: 400; color: var(--gris); }
+#cobro-tarjeta-in { width: 120px; margin-left: 8px; font-size: 1.15rem; font-weight: 800; letter-spacing: 4px; text-align: center; padding: 6px; }
+.cobro-acciones { display: flex; gap: 8px; margin-top: 12px; }
+.cobro-guardar { flex: 1; min-height: 50px; font-size: 1.05rem; background: var(--verde-venta, #059669) !important; border-color: var(--verde-venta, #059669) !important; }
+.cobro-msg { min-height: 1.2em; margin-top: 6px; color: var(--peligro); font-weight: 700; font-size: .9rem; }
+body.modo-noche .cobro-tarjeta { background: #13240b; border-color: #34502a; }
+body.tema-retro .cobro-rapido { background: var(--crema) !important; border: 3px solid var(--tinta) !important; box-shadow: 5px 5px 0 #0b0920; }
+body.tema-retro .cobro-medios button { background: var(--crema-2) !important; color: var(--tinta) !important; border: 2px solid var(--tinta) !important; }
+body.tema-retro .cobro-medios button.activo { background: var(--violeta) !important; color: #fff !important; }
+body.tema-retro .cobro-tarjeta { background: var(--crema-2) !important; border: 2px solid var(--tinta) !important; }
+@media (max-width: 560px) { .cobro-medios { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

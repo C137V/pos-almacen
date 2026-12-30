@@ -1206,7 +1206,7 @@ document.addEventListener("keydown", (e) => {
   if (vistaActual !== "caja" || hayModalAbierto()) return;
   const el = document.activeElement;
   if (el && ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(el.tagName)) return;
-  if (e.key === "Enter") { e.preventDefault(); abrirVenta(); }
+  if (e.key === "Enter") { e.preventDefault(); if (!(typeof irAlCobroRapido === "function" && irAlCobroRapido())) abrirVenta(); }
   else if (e.key === "Shift") { e.preventDefault(); abrirEgreso(); }
 });
 
