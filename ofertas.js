@@ -99,8 +99,24 @@ function refrescarOfertas() {
 // ---------- En la lista de productos ----------
 function etiquetaOfertaCard(p) {
   const o = ofertaVigente(p.id);
+  if (permisos.dueno) {
+    // Dueños: botón directo, sin abrir la ficha
+    return o
+      ? `<button type="button" class="card-oferta card-oferta-btn" data-oferta-card="${esc(p.id)}" title="Cambiar o quitar la oferta">🏷️ Oferta: ${esc(textoOferta(o, p))} <small>${esc(textoHasta(o))}</small></button>`
+      : `<button type="button" class="card-poner-oferta" data-oferta-card="${esc(p.id)}">🏷️ Poner oferta</button>`;
+  }
   return o ? `<div class="card-oferta">🏷️ Oferta: ${esc(textoOferta(o, p))} <small>${esc(textoHasta(o))}</small></div>` : "";
 }
+
+// El botón de la tarjeta abre la oferta, no la ficha
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.("[data-oferta-card]");
+  if (!b) return;
+  e.stopPropagation();
+  e.preventDefault();
+  const prod = productosCache.find((x) => x.id === b.dataset.ofertaCard);
+  if (prod) abrirEditorOferta(prod);
+}, true);
 
 function actualizarBotonOfertas() {
   const b = document.getElementById("btn-ofertas");

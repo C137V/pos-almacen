@@ -1719,3 +1719,10 @@ body.modo-noche .oferta-ganancia.cero { background: #422006; color: #fde68a; }
 body.modo-noche .oferta-ganancia.pierde { background: #450a0a; color: #fecaca; }
 body.modo-noche .oferta-rojo { color: #f87171; }
 body.modo-noche .oferta-vendido { color: #86efac; }
+/* Ficha: el botón de oferta va en su propia fila, a lo ancho */
+#modal-ficha .botones-form { flex-wrap: wrap; }
+#modal-ficha .btn-oferta-ficha { flex: 1 1 100%; }
+.card-oferta-btn { display: block; width: 100%; text-align: left; border: none; font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
+.card-poner-oferta { margin-top: 8px; padding: 6px 10px; border-radius: 8px; border: 1px dashed #fca5a5; background: transparent; color: #b91c1c; font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+.card-poner-oferta:hover, .card-oferta-btn:hover { filter: brightness(0.96); }
+body.modo-noche .card-poner-oferta { border-color: #7f1d1d; color: #fca5a5; }
