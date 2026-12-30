@@ -16,8 +16,17 @@ function ticketTieneLineas() {
   return ticket.length > 0;
 }
 
+// Subtotal de una línea. Con oferta "llevá X por $": cada X juntas van al precio del combo, el resto al precio normal.
+function subtotalLinea(l) {
+  if (l.combo && !l.por_kilo && !l.paquete && l.cantidad >= l.combo.cantidad) {
+    const juntas = Math.floor(l.cantidad / l.combo.cantidad);
+    return redondear(juntas * l.combo.precio + (l.cantidad - juntas * l.combo.cantidad) * l.precio);
+  }
+  return redondear(l.cantidad * l.precio);
+}
+
 function totalTicket() {
-  return redondear(ticket.reduce((s, l) => s + redondear(l.cantidad * l.precio), 0));
+  return redondear(ticket.reduce((s, l) => s + subtotalLinea(l), 0));
 }
 
 // Lo que se guarda en la venta (y con lo que la base baja el stock)
@@ -29,8 +38,9 @@ function itemsDelTicket() {
     // cantidad = lo que baja del stock (en paquetes: paquetes × lo que trae cada uno)
     cantidad: l.paquete ? Math.round(l.cantidad * l.por_paquete * 1000) / 1000 : l.cantidad,
     precio: l.precio,
-    subtotal: redondear(l.cantidad * l.precio),
+    subtotal: subtotalLinea(l),
     por_kilo: !!l.por_kilo,
+    ...(l.oferta_id ? { oferta_id: l.oferta_id, ahorro_oferta: Math.max(0, redondear(l.cantidad * (l.combo ? l.precio : l.precio_normal || l.precio) - subtotalLinea(l))) } : {}),
     ...(l.paquete ? { paquetes: l.cantidad, por_paquete: l.por_paquete } : {})
   }));
 }
@@ -139,8 +149,10 @@ async function agregarProductoAlTicket(prod, desdeEscaner = false) {
     if (r !== "tercero") return;
   }
   const precioNormal = redondear(Number(prod.precio_venta) || 0);
-  let precio = redondear(typeof precioParaTicket === "function" ? precioParaTicket(prod) : precioNormal);
-  const especial = typeof ticketCliente !== "undefined" && !!ticketCliente && precioEspecial(ticketCliente.id, prod.id) != null;
+  const origen = typeof precioYOrigen === "function" ? precioYOrigen(prod) : { precio: precioNormal, especial: false, oferta_id: null, combo: null };
+  let precio = origen.precio;
+  const especial = origen.especial;
+  const oferta = { oferta_id: origen.oferta_id || null, combo: prod.venta_por_peso ? null : origen.combo || null };
   if (!(precio > 0)) {
     precio = await pedirPrecio(prod.nombre);
     if (!precio) return;
@@ -148,14 +160,15 @@ async function agregarProductoAlTicket(prod, desdeEscaner = false) {
   if (prod.venta_por_peso) {
     const kg = await pedirPeso({ ...prod, precio_venta: precio });
     if (!kg) return;
-    ticket.unshift({ id: nuevoId(), producto_id: prod.id, codigo: prod.codigo, nombre: prod.nombre, precio, cantidad: kg, por_kilo: true, especial, precio_normal: precioNormal });
+    ticket.unshift({ id: nuevoId(), producto_id: prod.id, codigo: prod.codigo, nombre: prod.nombre, precio, cantidad: kg, por_kilo: true, especial, precio_normal: precioNormal, ...oferta });
   } else {
     const ya = ticket.find((l) => l.producto_id === prod.id && !l.por_kilo && !l.paquete && l.precio === precio);
     if (ya) {
       ya.cantidad += 1;
+      Object.assign(ya, oferta);
       ticket = [ya, ...ticket.filter((l) => l !== ya)]; // lo último escaneado queda arriba
     } else {
-      ticket.unshift({ id: nuevoId(), producto_id: prod.id, codigo: prod.codigo, nombre: prod.nombre, precio, cantidad: 1, por_kilo: false, especial, precio_normal: precioNormal });
+      ticket.unshift({ id: nuevoId(), producto_id: prod.id, codigo: prod.codigo, nombre: prod.nombre, precio, cantidad: 1, por_kilo: false, especial, precio_normal: precioNormal, ...oferta });
     }
   }
   guardarTicket();
@@ -288,14 +301,14 @@ function renderizarTicket(resaltarId = null) {
       ${foto}
       <div class="linea-info">
         <strong>${esc(l.nombre)}</strong>
-        <div class="item-sub">${l.paquete ? `📦 ${esc(l.texto_paquete)} · ${fmt(l.precio)} c/u` : `${fmt(l.precio)}${l.por_kilo ? " el kg" : " c/u"}`}${l.especial ? ` <span class="tag-especial">🤝 especial${l.precio_normal && l.precio_normal !== l.precio ? ` · normal ${fmt(l.precio_normal)}` : ""}</span>` : ""}${quedan}</div>
+        <div class="item-sub">${l.paquete ? `📦 ${esc(l.texto_paquete)} · ${fmt(l.precio)} c/u` : `${fmt(l.precio)}${l.por_kilo ? " el kg" : " c/u"}`}${l.especial ? ` <span class="tag-especial">🤝 especial${l.precio_normal && l.precio_normal !== l.precio ? ` · normal ${fmt(l.precio_normal)}` : ""}</span>` : ""}${l.oferta_id ? ` ${etiquetaOfertaLinea(l)}` : ""}${quedan}</div>
       </div>
       <div class="linea-cant">
         ${l.por_kilo
           ? `<button type="button" class="btn-peso" title="Cambiar peso">${esc(cantidadTexto(l))} ✎</button>`
           : `<button type="button" class="menos" aria-label="Uno menos">−</button><button type="button" class="num">${l.cantidad}</button><button type="button" class="mas" aria-label="Uno más">+</button>`}
       </div>
-      <div class="linea-subtotal">${fmt(l.cantidad * l.precio)}</div>
+      <div class="linea-subtotal">${l.oferta_id && subtotalLinea(l) < redondear(l.cantidad * (l.combo ? l.precio : l.precio_normal || l.precio)) ? `<s>${fmt(l.cantidad * (l.combo ? l.precio : l.precio_normal))}</s>` : ""}${fmt(subtotalLinea(l))}</div>
       <button type="button" class="btn-quitar-linea" title="Quitar">✕</button>`;
     fila.querySelector(".menos")?.addEventListener("click", () => cambiarCantidad(l, -1));
     fila.querySelector(".mas")?.addEventListener("click", () => cambiarCantidad(l, 1));
