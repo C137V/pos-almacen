@@ -817,6 +817,7 @@ async function sincronizarTodo() {
       await descargarProveedores();
       if (permisos.costos && typeof sincronizarPreciosProv === "function") await sincronizarPreciosProv().catch(() => {});
       if (typeof sincronizarFaltantes === "function") await sincronizarFaltantes().catch(() => {});
+      if (typeof sincronizarOfertas === "function") await sincronizarOfertas().catch(() => {});
       if (permisos.dueno && typeof sincronizarAvisos === "function") await sincronizarAvisos().catch(() => {});
       if (permisos.pedidos) await sincronizarPedidos();
       if (permisos.caja) {
@@ -1424,6 +1425,7 @@ function renderizarLista() {
         ${tagMayor}
         ${tagVence}
       </div>
+      ${typeof etiquetaOfertaCard === "function" ? etiquetaOfertaCard(p) : ""}
     `;
     contenedor.appendChild(card);
   });
@@ -1569,6 +1571,7 @@ function abrirFicha(prod) {
 
   const puedeEditar = permisos.crear || permisos.stock || permisos.precios;
   document.getElementById("btn-editar-ficha").classList.toggle("oculto", !puedeEditar);
+  if (typeof alAbrirFichaOferta === "function") alAbrirFichaOferta(prod);
 
   modalFicha.classList.remove("oculto");
 }
@@ -2090,6 +2093,7 @@ async function salirSinPreguntar(mensaje = "") {
   if (typeof limpiarFaltantes === "function") limpiarFaltantes();
   if (typeof limpiarTarjetas === "function") limpiarTarjetas();
   if (typeof limpiarAvisos === "function") limpiarAvisos();
+  if (typeof limpiarOfertas === "function") limpiarOfertas();
   localStorage.removeItem(CLAVE_ULTIMA_MARCA);
   ultimaCompleta = 0;
   await limpiarDatosLocales();

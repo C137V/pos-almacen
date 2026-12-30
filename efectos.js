@@ -209,7 +209,7 @@ function mostrarTotalAlCliente() {
   const capa = document.createElement("div");
   capa.className = "pantalla-cliente";
   capa.innerHTML = `
-    <div class="pc-lineas">${ticket.slice().reverse().map((l) => `<div><span>${esc(l.nombre)} ${l.por_kilo ? esc(cantidadTexto(l)) : "×" + l.cantidad}</span><strong>${fmt(l.cantidad * l.precio)}</strong></div>`).join("")}</div>
+    <div class="pc-lineas">${ticket.slice().reverse().map((l) => `<div><span>${esc(l.nombre)} ${l.por_kilo ? esc(cantidadTexto(l)) : "×" + l.cantidad}</span><strong>${l.oferta_id ? "🏷️ " : ""}${fmt(typeof subtotalLinea === "function" ? subtotalLinea(l) : l.cantidad * l.precio)}</strong></div>`).join("")}</div>
     <div class="pc-total"><span>Total</span><strong>${fmt(totalTicket())}</strong></div>
     <p class="pc-ayuda">Tocá la pantalla o apretá Esc para volver</p>`;
   document.activeElement?.blur?.(); // que el Enter no vuelva a abrirla

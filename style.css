@@ -1683,3 +1683,39 @@ body.tema-retro .cobro-medios button { background: var(--crema-2) !important; co
 body.tema-retro .cobro-medios button.activo { background: var(--violeta) !important; color: #fff !important; }
 body.tema-retro .cobro-tarjeta { background: var(--crema-2) !important; border: 2px solid var(--tinta) !important; }
 @media (max-width: 560px) { .cobro-medios { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ===== Ofertas ===== */
+.card-oferta { margin-top: 8px; padding: 6px 10px; border-radius: 8px; background: #fee2e2; color: #991b1b; font-size: 0.85rem; font-weight: 700; }
+.card-oferta small { font-weight: 500; color: #b45309; }
+.tag-oferta { display: inline-block; font-size: 0.72rem; font-weight: 700; background: #fee2e2; color: #991b1b; border-radius: 6px; padding: 1px 6px; }
+.tag-oferta-falta { display: inline-block; font-size: 0.72rem; font-weight: 600; color: #b45309; }
+.linea-subtotal s { display: block; font-size: 0.75rem; font-weight: 500; color: var(--gris); }
+.btn-ofertas.hay { background: #fee2e2; border-color: #fca5a5; color: #991b1b; font-weight: 700; }
+.btn-oferta-ficha { border-color: #fca5a5; color: #991b1b; }
+.oferta-prod { margin: 0 0 10px; }
+.oferta-sub { font-size: 0.8rem; font-weight: 700; color: var(--gris); margin: 12px 0 6px; }
+.oferta-opciones { display: flex; flex-wrap: wrap; gap: 6px; }
+.oferta-opciones button { padding: 8px 12px; border-radius: 999px; border: 1px solid var(--borde); background: var(--tarjeta); color: var(--texto); font: inherit; font-size: 0.88rem; cursor: pointer; }
+.oferta-opciones button.activo { background: #dc2626; border-color: #dc2626; color: #fff; font-weight: 700; }
+.oferta-campos { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.oferta-campos input { width: 110px; font-size: 1.1rem; padding: 8px 10px; }
+#of-fecha { margin-top: 8px; }
+.oferta-resumen { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: var(--fondo); font-size: 0.92rem; }
+.oferta-resumen:empty { display: none; }
+.oferta-ganancia { margin-top: 10px; padding: 8px 12px; border-radius: 10px; font-size: 0.88rem; font-weight: 600; background: var(--fondo); }
+.oferta-ganancia.ok { background: #dcfce7; color: #166534; }
+.oferta-ganancia.cero { background: #fef3c7; color: #92400e; }
+.oferta-ganancia.pierde { background: #fee2e2; color: #991b1b; }
+.oferta-fila { grid-template-columns: 1fr auto; }
+.oferta-rojo { color: #dc2626; }
+.oferta-vendido { margin-top: 2px; color: #166534; }
+.video-previa { display: flex; justify-content: center; margin: 6px 0 10px; }
+.video-lienzo { height: 46vh; width: auto; border-radius: 12px; }
+body.modo-noche .card-oferta, body.modo-noche .tag-oferta, body.modo-noche .btn-ofertas.hay { background: #450a0a; color: #fecaca; border-color: #7f1d1d; }
+body.modo-noche .card-oferta small, body.modo-noche .tag-oferta-falta { color: #fbbf24; }
+body.modo-noche .btn-oferta-ficha { color: #fecaca; border-color: #7f1d1d; }
+body.modo-noche .oferta-ganancia.ok { background: #052e16; color: #bbf7d0; }
+body.modo-noche .oferta-ganancia.cero { background: #422006; color: #fde68a; }
+body.modo-noche .oferta-ganancia.pierde { background: #450a0a; color: #fecaca; }
+body.modo-noche .oferta-rojo { color: #f87171; }
+body.modo-noche .oferta-vendido { color: #86efac; }

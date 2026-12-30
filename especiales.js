@@ -351,22 +351,34 @@ async function compartirListaCliente(c) {
 const CLAVE_TICKET_CLIENTE = "pos_ticket_cliente";
 let ticketCliente = (() => { try { return JSON.parse(localStorage.getItem(CLAVE_TICKET_CLIENTE)) || null; } catch { return null; } })();
 
-function precioParaTicket(prod) {
+// Precio para la caja: el normal, el especial del cliente o la oferta (el más barato).
+// Devuelve también de dónde salió, para marcarlo en el ticket.
+function precioYOrigen(prod) {
+  const normal = redondear(Number(prod.precio_venta) || 0);
   const esp = ticketCliente ? precioEspecial(ticketCliente.id, prod.id) : null;
-  return esp != null ? esp : Number(prod.precio_venta) || 0;
+  const o = typeof ofertaVigente === "function" ? ofertaVigente(prod.id) : null;
+  const deOferta = o && o.tipo !== "combo" ? redondear(precioConOferta(prod, o)) : null;
+  let precio = normal, especial = false;
+  if (esp != null) { precio = redondear(esp); especial = true; }
+  if (deOferta != null && deOferta > 0 && (deOferta < precio || !(precio > 0))) { precio = deOferta; especial = false; }
+  const of = typeof ofertaDeLinea === "function" ? ofertaDeLinea(prod, precio, !!prod.venta_por_peso) : { oferta_id: null, combo: null };
+  return { precio, especial, normal, oferta_id: of.oferta_id, combo: of.combo };
 }
+function precioParaTicket(prod) { return precioYOrigen(prod).precio; }
 
-// Al elegir o sacar el cliente, se recalculan los precios de lo que ya está en el ticket
+// Al elegir o sacar el cliente (o cambiar una oferta), se recalculan los precios de lo que ya está en el ticket
 function repreciarTicket() {
   if (typeof ticket === "undefined") return;
   ticket.forEach((l) => {
     if (!l.producto_id || l.paquete || l.precio_a_mano) return;
     const prod = productosCache.find((p) => p.id === l.producto_id);
     if (!prod) return;
-    const esp = ticketCliente ? precioEspecial(ticketCliente.id, prod.id) : null;
-    l.precio = redondear(esp != null ? esp : Number(prod.precio_venta));
-    l.especial = esp != null;
-    l.precio_normal = Number(prod.precio_venta);
+    const r = precioYOrigen(prod);
+    l.precio = r.precio;
+    l.especial = r.especial;
+    l.precio_normal = r.normal;
+    l.oferta_id = r.oferta_id;
+    l.combo = l.por_kilo ? null : r.combo;
   });
   guardarTicket();
 }
